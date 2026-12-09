@@ -1,7 +1,3 @@
-# Публикация готового сайта через ветку gh-pages.
-#
-# Не требует включённых Pages: ветку `gh-pages` GitHub Pages отдают сразу,
-# как только её выбрать в настройках (один раз).
 name: Publish site
 
 on:
@@ -17,10 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build web --release --base-href /zvonok/
       - name: Публикация в ветку gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./site
+          publish_dir: ./build/web
           publish_branch: gh-pages
           force_orphan: true
