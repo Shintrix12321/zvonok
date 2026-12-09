@@ -1,0 +1,12 @@
+{
+  "app": "zvonok",
+  "version": 1,
+  "baseUrl": "/zvonok/",
+  "generatedAt": "2026-12-09",
+  "note": "Готовая сборка веб-версии. Деплоится workflow .github/workflows/publish.yml",
+  "hashes": {
+    "assets": "2a855e04598f7dda7e2a8f681540bbbbe3a039ed",
+    "canvaskit": "fdae864d7ea51d22529cb214b9c2295bb076c337",
+    "icons": "523c85b1c54f4d2a7b5818c0ce4a516db0ba58bb"
+  }
+}
