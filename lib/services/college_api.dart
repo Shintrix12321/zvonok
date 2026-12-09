@@ -171,16 +171,11 @@ class CollegeApi {
     Bell(start: 1170, end: 1250), // 19:30 — 20:50
   ];
 
+  static const String _webProxy =
+      'https://withered-sea-4b30.galapopopo.workers.dev';
+
   static Uri _uri(String path) {
-    if (kIsWeb) {
-      final base = Uri.base;
-      return Uri(
-        scheme: base.scheme,
-        host: base.host,
-        port: base.hasPort ? base.port : null,
-        path: '/api/ishnk$path',
-      );
-    }
+    if (kIsWeb) return Uri.parse('$_webProxy$path');
     return Uri.parse('$site$path');
   }
 
