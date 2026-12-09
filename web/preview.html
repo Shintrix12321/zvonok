@@ -1,0 +1,209 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Звонок — предпросмотр</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #04090e;
+        --line: rgba(255, 255, 255, 0.09);
+        --muted: rgba(226, 238, 244, 0.52);
+        --accent: #6fe3d2;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        min-height: 100%;
+        background: #04090e;
+        font-family: Inter, -apple-system, "Segoe UI", sans-serif;
+        color: #f3f8fa;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        padding: 34px 18px;
+        background:
+          radial-gradient(900px 600px at 18% -10%, rgba(46, 124, 134, 0.28), transparent 60%),
+          radial-gradient(800px 600px at 100% 110%, rgba(29, 63, 115, 0.25), transparent 60%),
+          #04090e;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 390px;
+        max-width: 100%;
+      }
+      .logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 16px;
+        display: grid;
+        place-items: center;
+        background: #081630;
+        border: 1px solid rgba(120, 190, 255, 0.25);
+        box-shadow: 0 10px 26px rgba(20, 90, 220, 0.35);
+        font-size: 20px;
+      }
+      .top h1 { font-size: 21px; font-weight: 600; margin: 0; letter-spacing: -0.3px; }
+      .top p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); }
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        max-width: 100%;
+        border-radius: 54px;
+        padding: 10px;
+        background: linear-gradient(160deg, #2a333b, #0b1015 40%, #05080b);
+        box-shadow:
+          0 40px 90px rgba(0, 0, 0, 0.68),
+          0 0 0 1px rgba(255, 255, 255, 0.10),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+      }
+      .phone::before {
+        content: "";
+        position: absolute;
+        top: 13px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 122px;
+        height: 36px;
+        border-radius: 22px;
+        background: #05080b;
+        z-index: 3;
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+      }
+      .phone::after {
+        content: "";
+        position: absolute;
+        top: 28px;
+        left: calc(50% + 43px);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #2a4f74, #071019 70%);
+        z-index: 4;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+      }
+      .screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 44px;
+        overflow: hidden;
+        background: #07131e;
+      }
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      .hint {
+        width: 390px;
+        max-width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .hint a { color: var(--accent); text-decoration: none; }
+      .tabs { display: flex; gap: 8px; }
+      .tabs a {
+        padding: 7px 11px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .tabs a.active { color: var(--accent); border-color: rgba(111, 227, 210, 0.35); background: rgba(111, 227, 210, 0.10); }
+      .statusbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 62px;
+        padding: 17px 30px 0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        pointer-events: none;
+        z-index: 2;
+        color: #f3f8fa;
+      }
+      .statusbar .time {
+        font-size: 14.5px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        font-variant-numeric: tabular-nums;
+      }
+      .statusbar .icons { display: flex; align-items: center; gap: 5px; }
+      .homebar {
+        position: absolute;
+        left: 50%;
+        bottom: 8px;
+        transform: translateX(-50%);
+        width: 132px;
+        height: 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.72);
+        pointer-events: none;
+        z-index: 4;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div class="logo"><svg viewBox="0 0 64 64" width="30" height="30"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FA8FF"/><stop offset="1" stop-color="#1D5FE0"/></linearGradient></defs><rect x="1" y="1" width="62" height="62" rx="19" fill="#0B1E4A" stroke="rgba(120,190,255,.5)"/><path d="M22 44c0-4 2-6 3-9 1-3 1-6 1-8a6 6 0 0 1 12 0c0 2 0 5 1 8 1 3 3 5 3 9z" fill="url(#lg)"/><circle cx="32" cy="46.5" r="2.4" fill="#BFE1FF"/><circle cx="32" cy="25" r="2" fill="#E6F3FF"/><path d="M14 22l4 3M12 29l4 2" stroke="#5FC4FF" stroke-width="2.4" stroke-linecap="round"/><circle cx="45" cy="45" r="8.5" fill="#0E2551" stroke="#9FD0FF" stroke-width="1.6"/><path d="M45 40v5h4" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg></div>
+      <div>
+        <h1>Звонок</h1>
+        <p>расписание колледжа · живой предпросмотр интерфейса</p>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="screen">
+        <iframe id="app" src="./index.html" title="Звонок"></iframe>
+        <div class="statusbar">
+          <span class="time">9:41</span>
+          <span class="icons">
+            <svg viewBox="0 0 18 12" width="17" height="11"><path d="M1 9h2.2v2H1zM5 6.6h2.2V11H5zM9 4.2h2.2V11H9zM13 1.6h2.2V11H13z" fill="currentColor"/></svg>
+            <svg viewBox="0 0 16 12" width="15" height="11"><path d="M8 9.6a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zM8 6c1.5 0 2.9.6 3.9 1.6l-1.2 1.2A3.9 3.9 0 0 0 8 7.7c-1 0-2 .4-2.7 1.1L4.1 7.6A5.5 5.5 0 0 1 8 6zM8 2.2c2.6 0 4.9 1 6.6 2.7l-1.2 1.2A7.6 7.6 0 0 0 8 3.9a7.6 7.6 0 0 0-5.4 2.2L1.4 4.9A9.3 9.3 0 0 1 8 2.2z" fill="currentColor"/></svg>
+            <svg viewBox="0 0 26 12" width="25" height="11"><rect x="0.5" y="0.5" width="22" height="11" rx="3.4" fill="none" stroke="currentColor" stroke-opacity="0.45"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><path d="M24 4.2v3.6a2 2 0 0 0 0-3.6z" fill="currentColor" fill-opacity="0.5"/></svg>
+          </span>
+        </div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="hint">
+      <span>Flutter-прототип · 390 × 844</span>
+      <span class="tabs">
+        <a href="#" data-tab="0">Пары</a>
+        <a href="#" data-tab="1">Обзор</a>
+        <a href="#" data-tab="2">Дорога</a>
+        <a href="#" data-tab="3">Настройки</a>
+        <a href="#" data-tab="4">Виджет</a>
+      </span>
+    </div>
+    <script>
+      const frame = document.getElementById('app');
+      const links = [...document.querySelectorAll('.tabs a')];
+      links.forEach((link) => {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          const tab = link.dataset.tab;
+          links.forEach((item) => item.classList.toggle('active', item === link));
+          frame.src = `./index.html?tab=${tab}&v=${Date.now()}`;
+        });
+      });
+      links[0].classList.add('active');
+    </script>
+  </body>
+</html>
