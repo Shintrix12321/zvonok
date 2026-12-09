@@ -1,0 +1,25 @@
+﻿# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# Android / iOS
+.gradle/
+android/.gradle/
+android/local.properties
+android/app/.cxx/
+*.iml
+.idea/
+
+# Секреты
+tool/vapid.json
+data/
+tool/node_modules/
+node_modules/
+
+# ОС
+.DS_Store
+Thumbs.db
