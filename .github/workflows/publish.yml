@@ -10,11 +10,12 @@ permissions:
 
 concurrency:
   group: gh-pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -29,8 +30,21 @@ jobs:
       - name: Сборка веб-версии
         run: flutter build web --release --base-href /zvonok/
 
+      # Сайт колледжа иногда отвечает очень медленно: срез не должен
+      # задерживать публикацию, поэтому шаг ограничен и необязательный.
       - name: Срез расписания
+        id: sync
+        continue-on-error: true
+        timeout-minutes: 12
         run: dart run tool/sync_web_data.dart --out build/web/data
+
+      - name: Данные из прошлой публикации
+        if: steps.sync.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          git fetch --depth=1 origin gh-pages
+          git archive origin/gh-pages data | tar -x -C build/web
+          ls build/web/data | head
 
       - name: Публикация в gh-pages
         uses: peaceiris/actions-gh-pages@v4

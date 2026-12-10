@@ -10,12 +10,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages
-  cancel-in-progress: false
+  group: sync-schedule
+  cancel-in-progress: true
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +29,7 @@ jobs:
         run: flutter pub get
 
       - name: Срез расписания
+        timeout-minutes: 14
         run: dart run tool/sync_web_data.dart --out build/data
 
       - uses: actions/checkout@v4
