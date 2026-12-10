@@ -1,11 +1,18 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
-import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:web/web.dart' as web;
+
+// Условный импорт: на Android берем пустышку, на Web — настоящую библиотеку.
+import 'schedule_watcher_stub.dart' 
+    if (dart.library.js_interop) 'package:web/web.dart' as web;
+import 'schedule_watcher_stub.dart' 
+    if (dart.library.js_interop) 'dart:js_interop';
+
+import '../models/schedule.dart';
+import 'college_api.dart';
 
 import '../models/schedule.dart';
 import 'college_api.dart';
