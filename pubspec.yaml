@@ -41,4 +41,4 @@ flutter:
 
 # Добавляем это в самый конец файла:
 dependency_overrides:
-  web: 1.0.0 
+  js: 0.7.2
