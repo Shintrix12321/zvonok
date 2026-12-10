@@ -94,9 +94,8 @@ class NavDock extends StatelessWidget {
         child: GlassCard(
           radius: 24,
           blur: 20,
-          backdrop: true,
           strong: true,
-          borderOpacity: 0.12,
+          borderOpacity: 0.14,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
