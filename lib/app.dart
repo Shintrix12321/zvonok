@@ -141,7 +141,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ),
         ),
-        bottomNavigationBar: NavDock(index: _index, onSelect: _goTo),
+        bottomNavigationBar: SafeArea(
+  top: false,
+  child: NavDock(index: _index, onSelect: _goTo),
+),
       ),
     );
   }
