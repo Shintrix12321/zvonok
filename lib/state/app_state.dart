@@ -26,15 +26,6 @@ class AppState extends ChangeNotifier {
   WidgetSettings _widgetSettings = const WidgetSettings();
   RoadSettings _road = const RoadSettings();
 
-  /// Тикающие часы вынесены в отдельный notifier: расписание перерисовывается
-  /// раз в 30 секунд, а остальные экраны — только при реальных изменениях.
-  final ValueNotifier<DateTime> clock = ValueNotifier(DateTime.now());
-
-  /// Тема меняется отдельно от расписания — MaterialApp не пересобирается
-  /// на каждое обновление пар.
-  final ValueNotifier<AppearanceSettings> appearanceNotifier =
-      ValueNotifier(const AppearanceSettings());
-
   int _selectedWeekday = DateTime.now().weekday;
   int _weekOffset = 0;
   bool _ready = false;
@@ -89,12 +80,11 @@ class AppState extends ChangeNotifier {
     }
     _ready = true;
     _fingerprint = _fingerprintOf(_schedule);
-    appearanceNotifier.value = _appearance;
     unawaited(NotificationService.init());
     unawaited(ScheduleWatcher.instance.start());
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       _now = DateTime.now();
-      clock.value = _now;
+      notifyListeners();
     });
     // Каждую минуту проверяем сайт колледжа, пока приложение на экране.
     _autoTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -116,8 +106,6 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _clock?.cancel();
     _autoTimer?.cancel();
-    clock.dispose();
-    appearanceNotifier.dispose();
     super.dispose();
   }
 
@@ -144,7 +132,6 @@ class AppState extends ChangeNotifier {
     _fingerprint = '';
     await _commit();
     unawaited(NotificationService.requestPermission());
-    unawaited(ScheduleWatcher.requestWebPermission());
     unawaited(ScheduleWatcher.instance.watch(group));
     unawaited(refreshSchedule());
   }
@@ -178,31 +165,17 @@ class AppState extends ChangeNotifier {
           _countLessons(updated) > 0;
       if (changed && _canNotify()) {
         _lastNotified = DateTime.now();
-        final appeared = previousCount == 0;
-        if (kIsWeb) {
-          unawaited(
-            ScheduleWatcher.showWebNotification(
-              title: appeared ? 'Доступно расписание' : 'Расписание обновлено',
-              body: appeared
-                  ? 'гр. ${updated.groupName} — пары на эту неделю уже на сайте'
-                  : 'гр. ${updated.groupName} — появились изменения',
-            ),
-          );
-        } else {
-          unawaited(
-            NotificationService.scheduleAvailable(
-              group: updated.groupName,
-              justAppeared: appeared,
-            ),
-          );
-        }
+        unawaited(
+          NotificationService.scheduleAvailable(
+            group: updated.groupName,
+            justAppeared: previousCount == 0,
+          ),
+        );
       }
       _fingerprint = nextFingerprint;
       _schedule = updated;
-      _now = DateTime.now();
-      clock.value = _now;
       _syncing = false;
-      await _saveSchedule();
+      await _commit();
       unawaited(ScheduleWatcher.instance.remember(nextFingerprint));
       notifyListeners();
       return true;
@@ -348,7 +321,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> setAppearance(AppearanceSettings value) async {
     _appearance = value;
-    appearanceNotifier.value = value;
     await _commit();
   }
 
@@ -370,13 +342,7 @@ class AppState extends ChangeNotifier {
     _selectedWeekday = DateTime.now().weekday;
     _syncError = null;
     _fingerprint = _fingerprintOf(_schedule);
-    appearanceNotifier.value = _appearance;
     await _commit();
-  }
-
-  Future<void> _saveSchedule() async {
-    await _prefs.setString(_kSchedule, jsonEncode(_schedule.toJson()));
-    await _syncWidget();
   }
 
   Future<void> _commit() async {
@@ -420,7 +386,6 @@ class AppState extends ChangeNotifier {
         _appearance = AppearanceSettings.fromJson(
           data['appearance'] as Map<String, dynamic>,
         );
-        appearanceNotifier.value = _appearance;
       }
       if (data['widget'] is Map<String, dynamic>) {
         _widgetSettings = WidgetSettings.fromJson(

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../models/schedule.dart';
 import '../../services/college_api.dart';
-import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/date_ru.dart';
 import '../../utils/schedule_math.dart';
@@ -21,14 +20,8 @@ class ScheduleScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return ValueListenableBuilder<DateTime>(
-      valueListenable: state.clock,
-      builder: (context, now, _) => _build(context, state, now),
-    );
-  }
-
-  Widget _build(BuildContext context, AppState state, DateTime now) {
     final accent = Theme.of(context).colorScheme.primary;
+    final now = state.now;
     final selectedWeekday = state.selectedWeekday;
     final selectedDate = state.selectedDate;
     final lessons = state.schedule.lessonsFor(

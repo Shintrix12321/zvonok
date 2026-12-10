@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
@@ -38,7 +39,6 @@ class TeacherSlot {
     required this.room,
     required this.subject,
     this.group = '',
-    this.week = 0,
   });
 
   /// 1 — понедельник … 6 — суббота.
@@ -48,16 +48,12 @@ class TeacherSlot {
   final String subject;
   final String group;
 
-  /// 0 — каждую неделю, 1 — верхняя, 2 — нижняя.
-  final int week;
-
   TeacherSlot copyWith({
     int? weekday,
     int? slot,
     String? room,
     String? subject,
     String? group,
-    int? week,
   }) {
     return TeacherSlot(
       weekday: weekday ?? this.weekday,
@@ -65,27 +61,6 @@ class TeacherSlot {
       room: room ?? this.room,
       subject: subject ?? this.subject,
       group: group ?? this.group,
-      week: week ?? this.week,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'weekday': weekday,
-    'slot': slot,
-    'room': room,
-    'subject': subject,
-    if (group.isNotEmpty) 'group': group,
-    if (week != 0) 'week': week,
-  };
-
-  factory TeacherSlot.fromJson(Map<String, dynamic> json) {
-    return TeacherSlot(
-      weekday: (json['weekday'] as num?)?.toInt() ?? 1,
-      slot: (json['slot'] as num?)?.toInt() ?? 1,
-      room: json['room'] as String? ?? '',
-      subject: json['subject'] as String? ?? '',
-      group: json['group'] as String? ?? '',
-      week: (json['week'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -183,26 +158,7 @@ class CollegeApiException implements Exception {
 class CollegeApi {
   const CollegeApi._();
 
-  static const String site = 'http://www.ishnk.ru/2025';
-
-  /// В вебе данные читаются из статического среза `/data/*.json`,
-  /// который готовит GitHub Actions: так браузер не упирается в CORS
-  /// и в блокировку HTTP-запросов со страницы HTTPS.
-  static bool useStaticData = false;
-
-  /// Локальный предпросмотр: запросы идут через `/api/ishnk`.
-  static bool useLocalProxy = false;
-
-  /// Для инструментов вне Flutter (скрипт среза данных).
-  static Uri? staticBaseOverride;
-
-  static void configure({
-    required bool staticData,
-    required bool localProxy,
-  }) {
-    useStaticData = staticData;
-    useLocalProxy = localProxy;
-  }
+  static const String site = 'http://www.ishnk.ru';
 
   static const List<Bell> _fallbackBells = [
     Bell(start: 510, end: 590), // 08:30 — 09:50
@@ -215,44 +171,12 @@ class CollegeApi {
     Bell(start: 1170, end: 1250), // 19:30 — 20:50
   ];
 
+  static const String _webProxy =
+      'https://withered-sea-4b30.galapopopo.workers.dev';
+
   static Uri _uri(String path) {
-    if (useLocalProxy) {
-      final base = Uri.base;
-      return Uri(
-        scheme: base.scheme,
-        host: base.host,
-        port: base.hasPort ? base.port : null,
-        path: '/api/ishnk$path',
-      );
-    }
+    if (kIsWeb) return Uri.parse('$_webProxy$path');
     return Uri.parse('$site$path');
-  }
-
-  /// Адрес файла статического среза. Параметр `v` сбрасывает кэш браузера.
-  static Uri _dataUri(String name) {
-    final base = staticBaseOverride ?? Uri.base;
-    final stamp = DateTime.now().millisecondsSinceEpoch ~/ 60000;
-    return base.resolve('data/$name').replace(
-      queryParameters: {'v': '$stamp'},
-    );
-  }
-
-  static Future<http.Response> _getStatic(
-    String name, {
-    String? missing,
-  }) async {
-    final response = await http
-        .get(_dataUri(name))
-        .timeout(const Duration(seconds: 12));
-    if (response.statusCode != 200) {
-      if (response.statusCode == 404 && missing != null) {
-        throw CollegeApiException(missing);
-      }
-      throw CollegeApiException(
-        'Данные расписания ещё готовятся (${response.statusCode})',
-      );
-    }
-    return response;
   }
 
   static Future<http.Response> _get(String path) async {
@@ -269,26 +193,17 @@ class CollegeApi {
 
   /// Список всех групп. Сайт отдаёт JSON только XHR-запросам.
   static Future<List<CollegeGroup>> fetchGroups() async {
-    if (useStaticData) {
-      try {
-        final response = await _getStatic('groups.json');
-        return parseGroups(utf8.decode(response.bodyBytes));
-      } catch (error) {
-        throw CollegeApiException(
-          'Список групп ещё готовится на сервере. '
-          'Попробуй через минуту.',
-        );
-      }
-    }
     final client = http.Client();
     try {
       final response = await client
-          .get(
+          .post(
             _uri('/json/groups'),
             headers: const {
               'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/x-www-form-urlencoded',
               'Accept': 'application/json',
             },
+            body: 'search=',
           )
           .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
@@ -348,8 +263,6 @@ class CollegeApi {
   }
 
   static _TeacherCache? _teachersCache;
-  static DateTime? _teacherUpperWeekStart;
-  static Map<int, CollegeTeacher> _teachersById = const {};
 
   static String _subjectFromColumn(Element column) {
     final node = column.querySelector('.px-3.py-1.h5 b, .changesPair b');
@@ -365,24 +278,6 @@ class CollegeApi {
     if (cached != null &&
         DateTime.now().difference(cached.at) < const Duration(hours: 6)) {
       return cached.teachers;
-    }
-    if (useStaticData) {
-      try {
-        final response = await _getStatic('teachers.json');
-        final parsed = _parseStaticTeachers(utf8.decode(response.bodyBytes));
-        _teachersCache = _TeacherCache(DateTime.now(), parsed.teachers);
-        _teacherUpperWeekStart = parsed.upperWeekStart;
-        _teachersById = {
-          for (final teacher in parsed.teachers)
-            if (teacher.id != null) teacher.id!: teacher,
-        };
-        onProgress?.call(parsed.teachers.length, parsed.teachers.length);
-        return parsed.teachers;
-      } catch (error) {
-        throw const CollegeApiException(
-          'Преподаватели ещё готовятся на сервере. Попробуй через минуту.',
-        );
-      }
     }
     final client = http.Client();
     try {
@@ -405,51 +300,12 @@ class CollegeApi {
       final teachers = parseTeachers(utf8.decode(response.bodyBytes));
       onProgress?.call(teachers.length, teachers.length);
       _teachersCache = _TeacherCache(DateTime.now(), teachers);
-      _teachersById = {
-        for (final teacher in teachers)
-          if (teacher.id != null) teacher.id!: teacher,
-      };
       return teachers;
     } on TimeoutException {
       throw const CollegeApiException('Сайт колледжа не отвечает');
     } finally {
       client.close();
     }
-  }
-
-  static _StaticTeachers _parseStaticTeachers(String body) {
-    final raw = jsonDecode(body);
-    final map = raw is Map<String, dynamic>
-        ? raw
-        : <String, dynamic>{'teachers': raw};
-    final list = (map['teachers'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(
-          (item) => CollegeTeacher(
-            id: (item['id'] as num?)?.toInt(),
-            name: item['name'] as String? ?? '',
-            shortNameText: item['shortNameText'] as String? ?? '',
-            slots: (item['slots'] as List<dynamic>? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .map(TeacherSlot.fromJson)
-                .toList(),
-          ),
-        )
-        .where((teacher) => teacher.name.isNotEmpty)
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-    if (list.isEmpty) {
-      throw const CollegeApiException('В срезе нет преподавателей');
-    }
-    final anchor = DateTime.tryParse(
-      map['upperWeekStart'] as String? ?? '',
-    );
-    return _StaticTeachers(
-      teachers: list,
-      upperWeekStart: anchor == null
-          ? null
-          : DateTime(anchor.year, anchor.month, anchor.day),
-    );
   }
 
   /// Разбирает JSON преподавателей. Вынесено отдельно для тестов.
@@ -495,41 +351,8 @@ class CollegeApi {
 
   /// Расписание одного преподавателя на день [date].
   static Future<TeacherDay> fetchTeacherDay(int id, DateTime date) async {
-    if (useStaticData) {
-      try {
-        await fetchTeachers();
-        final teacher = _teachersById[id];
-        if (teacher != null) {
-          final parity = _parityFor(date);
-          final slots = teacher.slots
-              .where(
-                (slot) =>
-                    slot.weekday == date.weekday &&
-                    (slot.week == 0 || parity == 0 || slot.week == parity),
-              )
-              .toList()
-            ..sort((a, b) => a.slot.compareTo(b.slot));
-          return TeacherDay(
-            header: teacher.name,
-            slots: slots,
-            closed: false,
-          );
-        }
-      } catch (_) {
-        // Ниже пробуем живую страницу — вдруг локальный сервер доступен.
-      }
-    }
     final response = await _get('/site/schedule/staff/$id/${_dateOnly(date)}');
     return parseTeacherDay(response.body);
-  }
-
-  static int _parityFor(DateTime date) {
-    final anchor = _teacherUpperWeekStart;
-    if (anchor == null) return 0;
-    final day = DateTime(date.year, date.month, date.day);
-    final monday = day.subtract(Duration(days: day.weekday - 1));
-    final weeks = (monday.difference(anchor).inDays / 7).floor();
-    return weeks.isEven ? Lesson.upperWeek : Lesson.lowerWeek;
   }
 
   /// Разбирает страницу преподавателя: пары с кабинетом и группой.
@@ -580,49 +403,22 @@ class CollegeApi {
   /// Сайт отдаёт полную таблицу на семестр (верхняя и нижняя недели) плюс
   /// уточнения на конкретный день. Мы берём базу один раз и накладываем
   /// опубликованные дни недели.
-  ///
-  /// [weekdays] позволяет скачать не все шесть дней, а только нужные —
-  /// так срез для веба обновляется быстрее и не грузит сайт колледжа.
-  static Future<CollegeSchedule> fetchWeek(
-    int groupId,
-    DateTime date, {
-    Set<int>? weekdays,
-  }) async {
-    if (useStaticData) {
-      try {
-        final response = await _getStatic(
-          'group_$groupId.json',
-          missing: 'У этой группы пока нет расписания на сайте колледжа',
-        );
-        return _scheduleFromJson(
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-        );
-      } on CollegeApiException {
-        rethrow;
-      } catch (error) {
-        throw const CollegeApiException(
-          'Расписание этой группы ещё готовится на сервере. '
-          'Попробуй через минуту.',
-        );
-      }
-    }
-
+  static Future<CollegeSchedule> fetchWeek(int groupId, DateTime date) async {
     final monday = DateTime(
       date.year,
       date.month,
       date.day,
     ).subtract(Duration(days: date.weekday - 1));
-    final days = (weekdays ?? {1, 2, 3, 4, 5, 6}).toList()..sort();
 
     final pages = <DateTime, String>{};
     try {
       await Future.wait([
-        for (final weekday in days)
+        for (var offset = 0; offset < 6; offset++)
           _get(
             '/site/schedule/group/$groupId/'
-            '${_dateOnly(monday.add(Duration(days: weekday - 1)))}',
+            '${_dateOnly(monday.add(Duration(days: offset)))}',
           ).then((response) {
-            pages[monday.add(Duration(days: weekday - 1))] = response.body;
+            pages[monday.add(Duration(days: offset))] = response.body;
           }),
       ]);
     } on TimeoutException {
@@ -633,8 +429,8 @@ class CollegeApi {
     final lessons = <int, List<Lesson>>{};
     final published = <int>{};
 
-    for (final weekday in days) {
-      final day = monday.add(Duration(days: weekday - 1));
+    for (var offset = 0; offset < 6; offset++) {
+      final day = monday.add(Duration(days: offset));
       final raw = pages[day];
       if (raw == null) continue;
       final parsed = _parseDay(raw, day, groupId);
@@ -665,22 +461,6 @@ class CollegeApi {
       lessons: lessons,
       groupName: base.groupName,
       upperWeekStart: base.upperWeekStart,
-      publishedDays: published,
-    );
-  }
-
-  /// Восстанавливает расписание из статического JSON-среза.
-  static CollegeSchedule _scheduleFromJson(Map<String, dynamic> json) {
-    final schedule = Schedule.fromJson(json);
-    final published = (json['publishedDays'] as List<dynamic>? ?? const [])
-        .whereType<num>()
-        .map((value) => value.toInt())
-        .toSet();
-    return CollegeSchedule(
-      bells: schedule.bells,
-      lessons: schedule.lessons,
-      groupName: schedule.groupName,
-      upperWeekStart: schedule.upperWeekStart ?? DateTime.now(),
       publishedDays: published,
     );
   }
@@ -1118,13 +898,6 @@ class _TeacherCache {
 
   final DateTime at;
   final List<CollegeTeacher> teachers;
-}
-
-class _StaticTeachers {
-  const _StaticTeachers({required this.teachers, this.upperWeekStart});
-
-  final List<CollegeTeacher> teachers;
-  final DateTime? upperWeekStart;
 }
 
 class _ParsedPage {

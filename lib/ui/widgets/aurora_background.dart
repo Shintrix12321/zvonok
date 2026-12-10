@@ -113,10 +113,10 @@ class _AuroraBackgroundState extends State<AuroraBackground>
         if (widget.animate && widget.snow)
           Positioned.fill(
             child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _SnowPainter(_controller),
-                  isComplex: true,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  painter: _SnowPainter(_controller.value),
                 ),
               ),
             ),
@@ -159,22 +159,19 @@ class _Glow extends StatelessWidget {
 }
 
 class _SnowPainter extends CustomPainter {
-  _SnowPainter(this.animation) : super(repaint: animation);
+  _SnowPainter(this.progress);
 
-  final Animation<double> animation;
+  final double progress;
 
-  double get progress => animation.value;
-
-  /// 40 снежинок достаточно для эффекта и заметно легче для слабых телефонов.
   static final List<_Flake> _flakes = _makeFlakes();
 
   static List<_Flake> _makeFlakes() {
     final random = math.Random(19);
-    return List.generate(40, (index) {
+    return List.generate(64, (index) {
       return _Flake(
         x: random.nextDouble(),
         y: random.nextDouble(),
-        size: 0.8 + random.nextDouble() * 1.9,
+        size: 0.7 + random.nextDouble() * 1.9,
         speed: 0.16 + random.nextDouble() * 0.5,
         drift: (random.nextDouble() - 0.5) * 0.06,
         phase: random.nextDouble() * math.pi * 2,
@@ -198,7 +195,7 @@ class _SnowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SnowPainter oldDelegate) =>
-      oldDelegate.animation != animation;
+      oldDelegate.progress != progress;
 }
 
 class _Flake {

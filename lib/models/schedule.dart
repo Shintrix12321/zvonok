@@ -1,4 +1,6 @@
-﻿/// Тип занятия. Влияет на подпись и цветовую метку в расписании.
+﻿import 'package:flutter/material.dart';
+
+/// Тип занятия. Влияет на подпись и цветовую метку в расписании.
 enum LessonKind {
   lecture('Лекция'),
   practice('Практика'),
@@ -98,8 +100,7 @@ class Lesson {
 
   factory Lesson.fromJson(Map<String, dynamic> json) {
     return Lesson(
-      id: json['id'] as String? ??
-          'lesson-${DateTime.now().microsecondsSinceEpoch}',
+      id: json['id'] as String? ?? UniqueKey().toString(),
       subject: json['subject'] as String? ?? 'Занятие',
       slot: (json['slot'] as num?)?.toInt() ?? 1,
       room: json['room'] as String? ?? '',
