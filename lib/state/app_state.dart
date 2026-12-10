@@ -144,6 +144,7 @@ class AppState extends ChangeNotifier {
     _fingerprint = '';
     await _commit();
     unawaited(NotificationService.requestPermission());
+    unawaited(ScheduleWatcher.requestWebPermission());
     unawaited(ScheduleWatcher.instance.watch(group));
     unawaited(refreshSchedule());
   }
@@ -177,12 +178,24 @@ class AppState extends ChangeNotifier {
           _countLessons(updated) > 0;
       if (changed && _canNotify()) {
         _lastNotified = DateTime.now();
-        unawaited(
-          NotificationService.scheduleAvailable(
-            group: updated.groupName,
-            justAppeared: previousCount == 0,
-          ),
-        );
+        final appeared = previousCount == 0;
+        if (kIsWeb) {
+          unawaited(
+            ScheduleWatcher.showWebNotification(
+              title: appeared ? 'Доступно расписание' : 'Расписание обновлено',
+              body: appeared
+                  ? 'гр. ${updated.groupName} — пары на эту неделю уже на сайте'
+                  : 'гр. ${updated.groupName} — появились изменения',
+            ),
+          );
+        } else {
+          unawaited(
+            NotificationService.scheduleAvailable(
+              group: updated.groupName,
+              justAppeared: appeared,
+            ),
+          );
+        }
       }
       _fingerprint = nextFingerprint;
       _schedule = updated;

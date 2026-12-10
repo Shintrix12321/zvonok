@@ -131,7 +131,7 @@ class ScheduleWatcher {
   Future<void> _onRemoteSchedule(Map<String, dynamic> data) async {
     final name = data['group'] as String? ?? '';
     final first = data['first'] == true;
-    await _showWebNotification(
+    await showWebNotification(
       title: first ? 'Доступно расписание' : 'Расписание обновлено',
       body: first
           ? 'гр. $name — пары на эту неделю уже на сайте'
@@ -139,13 +139,17 @@ class ScheduleWatcher {
     );
   }
 
-  Future<void> _showWebNotification({
+  /// Показывает уведомление через Service Worker. Работает и в установленной
+  /// на главный экран PWA — пока приложение открыто.
+  static Future<void> showWebNotification({
     required String title,
     required String body,
   }) async {
+    if (!kIsWeb) return;
     try {
       final granted = await web.Notification.requestPermission().toDart;
       if (granted.toDart != 'granted') return;
+      await registerServiceWorker();
       swRegistration?.showNotification(
         title,
         web.NotificationOptions(
@@ -159,6 +163,16 @@ class ScheduleWatcher {
     }
   }
 
+  /// Спрашивает разрешение на уведомления в браузере.
+  static Future<void> requestWebPermission() async {
+    if (!kIsWeb) return;
+    try {
+      await web.Notification.requestPermission().toDart;
+    } catch (error) {
+      debugPrint('Разрешение на уведомления: $error');
+    }
+  }
+
   /// Регистрирует Service Worker для push и уведомлений.
   static web.ServiceWorkerRegistration? swRegistration;
 
@@ -168,6 +182,8 @@ class ScheduleWatcher {
       swRegistration = await web.window.navigator.serviceWorker
           .register('zvonok-sw.js'.toJS)
           .toDart;
+      // На статическом хостинге сервера push нет — подписка не нужна.
+      if (CollegeApi.useStaticData) return;
       final key = await fetchVapidKey();
       if (key == null || key.isEmpty) return;
       final subscription = await swRegistration!.pushManager
