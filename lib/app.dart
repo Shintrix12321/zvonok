@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'models/schedule.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'ui/screens/overview_screen.dart';
@@ -24,10 +25,9 @@ class ZvonokApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       notifier: state,
-      child: AnimatedBuilder(
-        animation: state,
-        builder: (context, _) {
-          final appearance = state.appearance;
+      child: ValueListenableBuilder<AppearanceSettings>(
+        valueListenable: state.appearanceNotifier,
+        builder: (context, appearance, _) {
           final accent = AppTheme.accentFor(appearance);
           return LookScope(
             appearance: appearance,
@@ -130,8 +130,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           minimum: EdgeInsets.only(top: kIsWeb ? 56 : 6),
           child: Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: IndexedStack(
+            child: FadeIndexedStack(
               index: _index,
+              animate: state.appearance.animations,
               children: [
                 ScheduleScreen(onOpenWidget: () => _goTo(4)),
                 OverviewScreen(onAddLesson: () => _goTo(3)),
@@ -144,6 +145,51 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
         bottomNavigationBar: NavDock(index: _index, onSelect: _goTo),
       ),
+    );
+  }
+}
+
+/// Аналог [IndexedStack], но с плавным затуханием при переключении вкладок.
+///
+/// Все экраны остаются живыми (сохраняется прокрутка и введённый текст),
+/// а невидимые не рисуются и не тикают — это важно для слабых телефонов.
+class FadeIndexedStack extends StatelessWidget {
+  const FadeIndexedStack({
+    super.key,
+    required this.index,
+    required this.children,
+    this.animate = true,
+  });
+
+  final int index;
+  final List<Widget> children;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = animate
+        ? const Duration(milliseconds: 260)
+        : Duration.zero;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var item = 0; item < children.length; item++)
+          IgnorePointer(
+            ignoring: item != index,
+            child: ExcludeSemantics(
+              excluding: item != index,
+              child: AnimatedOpacity(
+                opacity: item == index ? 1 : 0,
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: TickerMode(
+                  enabled: item == index,
+                  child: RepaintBoundary(child: children[item]),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

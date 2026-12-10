@@ -75,28 +75,43 @@ class NavDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      child: GlassCard(
-        radius: 27,
-        blur: 26,
-        strong: true,
-        borderOpacity: 0.12,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          children: [
-            for (var item = 0; item < _items.length; item++)
-              Expanded(
-                child: _DockItem(
-                  icon: _items[item].$1,
-                  label: _items[item].$2,
-                  active: item == index,
-                  accent: accent,
-                  onTap: () => onSelect(item),
-                ),
-              ),
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      padding: EdgeInsets.only(bottom: bottomInset + 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.transparent,
+            const Color(0xFF040A11).withValues(alpha: 0.82),
           ],
+          stops: const [0, 0.55],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: GlassCard(
+          radius: 24,
+          blur: 20,
+          backdrop: true,
+          strong: true,
+          borderOpacity: 0.12,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              for (var item = 0; item < _items.length; item++)
+                Expanded(
+                  child: _DockItem(
+                    icon: _items[item].$1,
+                    label: _items[item].$2,
+                    active: item == index,
+                    accent: accent,
+                    onTap: () => onSelect(item),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

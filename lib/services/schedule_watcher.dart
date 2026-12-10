@@ -31,8 +31,11 @@ class ScheduleWatcher {
   Future<void> start() async {
     if (!kIsWeb || _running) return;
     _running = true;
-    _connect();
     await registerServiceWorker();
+    // На статическом хостинге (GitHub Pages) сервера «Звонка» нет —
+    // WebSocket не открываем, чтобы не крутить бесконечные переподключения.
+    if (CollegeApi.useStaticData) return;
+    _connect();
   }
 
   /// Сообщает серверу, за какой группой следить.
@@ -40,11 +43,12 @@ class ScheduleWatcher {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kGroup, '${group.id}');
     if (!kIsWeb) return;
+    await registerServiceWorker();
+    if (CollegeApi.useStaticData) return;
     await httpPost('/api/watch', {
       'groupId': group.id,
       'name': group.name,
     });
-    await registerServiceWorker();
   }
 
   /// Отпечаток расписания группы — чтобы заметить изменения без сервера.

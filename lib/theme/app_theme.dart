@@ -188,7 +188,16 @@ class AppTheme {
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: const Color(0xFF0B151E),
       textTheme: textTheme,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       iconTheme: base.iconTheme,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,

@@ -17,6 +17,7 @@ class GlassCard extends StatelessWidget {
     this.strong = false,
     this.borderOpacity = 0.1,
     this.glow,
+    this.backdrop = false,
   });
 
   final Widget child;
@@ -28,6 +29,10 @@ class GlassCard extends StatelessWidget {
   final bool strong;
   final double borderOpacity;
   final Color? glow;
+
+  /// Настоящее размытие фона. Дорого на слабых телефонах, поэтому
+  /// по умолчанию выключено — «стекло» рисуется градиентом и рамкой.
+  final bool backdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +78,7 @@ class GlassCard extends StatelessWidget {
       child: Padding(padding: padding, child: child),
     );
 
-    if (glass) {
+    if (glass && backdrop) {
       content = ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(

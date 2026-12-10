@@ -151,21 +151,34 @@ function git(args, options = {}) {
   }
   await uploadTree(user.login, repoName);
 
-  // Workflow для GitHub Pages: пробуем залить, а если у токена нет
-  // права Workflows — деплой делаем напрямую через API Pages.
-  let workflowUploaded = false;
-  try {
-    const rel = '.github/workflows/publish.yml';
-    const content = fs.readFileSync(path.join(root, rel)).toString('base64');
-    await call('PUT', `/repos/${user.login}/${repoName}/contents/${rel}`, {
-      message: 'GitHub Pages',
-      content,
-      branch: 'main',
-    });
-    workflowUploaded = true;
-    console.log('Workflow опубликован.');
-  } catch (error) {
-    console.log(`Workflow не загружен (${error.message}).`);
+  // Workflow-файлы GitHub не даёт менять вместе с остальными файлами.
+  const workflows = [
+    '.github/workflows/publish.yml',
+    '.github/workflows/sync-data.yml',
+  ];
+  for (const rel of workflows) {
+    try {
+      let sha;
+      try {
+        const current = await call(
+          'GET',
+          `/repos/${user.login}/${repoName}/contents/${rel}`,
+        );
+        sha = current.sha;
+      } catch (_) {
+        sha = null;
+      }
+      const content = fs.readFileSync(path.join(root, rel)).toString('base64');
+      await call('PUT', `/repos/${user.login}/${repoName}/contents/${rel}`, {
+        message: `Workflow ${path.basename(rel)}`,
+        content,
+        sha: sha || undefined,
+        branch: 'main',
+      });
+      console.log(`Workflow ${rel} обновлён.`);
+    } catch (error) {
+      console.log(`Workflow ${rel} не загружен (${error.message}).`);
+    }
   }
 
   // Включаем GitHub Pages из Actions.
