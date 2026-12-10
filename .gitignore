@@ -16,7 +16,7 @@ android/app/.cxx/
 
 # Секреты
 tool/vapid.json
-data/
+/data/
 tool/node_modules/
 node_modules/
 
