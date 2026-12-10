@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "ru.zvonok.zvonok"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
