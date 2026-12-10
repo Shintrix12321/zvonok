@@ -1,0 +1,51 @@
+name: Sync schedule data
+
+on:
+  schedule:
+    # Каждые 30 минут обновляем статический срез, который читает веб-версия.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Зависимости
+        run: flutter pub get
+
+      - name: Срез расписания
+        run: dart run tool/sync_web_data.dart --out build/data
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Обновить data в gh-pages
+        run: |
+          rm -rf gh-pages/data
+          cp -r build/data gh-pages/data
+          cd gh-pages
+          git config user.name "Zvonok"
+          git config user.email "zvonok@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+          else
+            git commit -m "Расписание: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
