@@ -15,7 +15,7 @@ dependencies:
   http: ^1.5.0
   html: ^0.15.6
   flutter_local_notifications: ^23.0.4
-  web: ^1.1.2
+
 
 dev_dependencies:
   flutter_test:
@@ -29,7 +29,7 @@ flutter:
   fonts:
     - family: Inter
       fonts:
-        # Вариативный шрифт: на нём работают полужирные начертания.
+        # Вариативный шрифт: на нём работает полужирные начертания.
         - asset: assets/fonts/InterVariable.ttf
           weight: 400
         - asset: assets/fonts/InterVariable.ttf
@@ -38,3 +38,7 @@ flutter:
           weight: 600
         - asset: assets/fonts/InterVariable.ttf
           weight: 700
+
+# Добавляем это в самый конец файла:
+dependency_overrides:
+  web: ^1.0.0 
