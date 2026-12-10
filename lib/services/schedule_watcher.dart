@@ -14,9 +14,6 @@ import 'schedule_watcher_stub.dart'
 import '../models/schedule.dart';
 import 'college_api.dart';
 
-import '../models/schedule.dart';
-import 'college_api.dart';
-
 /// Долгая подписка на изменения расписания.
 ///
 /// В браузере сервер «Звонка» держит WebSocket и присылает событие,
