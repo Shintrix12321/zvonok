@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -152,13 +152,11 @@ class CollegeApiException implements Exception {
 }
 
 /// Клиент расписания Ишимбайского нефтяного колледжа.
-///
-/// На телефоне запросы идут напрямую на ishnk.ru. В веб-предпросмотре —
-/// через локальный прокси `/api/ishnk`, потому что браузер блокирует CORS.
 class CollegeApi {
   const CollegeApi._();
 
   static const String site = 'http://www.ishnk.ru';
+  static const String _webProxy = 'https://withered-sea-4b30.galapopopo.workers.dev';
 
   static const List<Bell> _fallbackBells = [
     Bell(start: 510, end: 590), // 08:30 — 09:50
@@ -171,12 +169,9 @@ class CollegeApi {
     Bell(start: 1170, end: 1250), // 19:30 — 20:50
   ];
 
-  static const String _webProxy =
-      'https://withered-sea-4b30.galapopopo.workers.dev';
-
   static Uri _uri(String path) {
-    if (kIsWeb) return Uri.parse('$_webProxy$path');
-    return Uri.parse('$site$path');
+    // Теперь ВСЕГДА используем прокси (и на Android, и на Web)
+    return Uri.parse('$_webProxy$path');
   }
 
   static Future<http.Response> _get(String path) async {
@@ -219,7 +214,6 @@ class CollegeApi {
     }
   }
 
-  /// Разбирает JSON со списком групп. Вынесено отдельно для тестов.
   static List<CollegeGroup> parseGroups(String body) {
     final raw = jsonDecode(body);
     if (raw is! Map<String, dynamic>) {
@@ -308,7 +302,6 @@ class CollegeApi {
     }
   }
 
-  /// Разбирает JSON преподавателей. Вынесено отдельно для тестов.
   static List<CollegeTeacher> parseTeachers(String body) {
     final raw = jsonDecode(body);
     if (raw is! Map<String, dynamic>) {
@@ -349,13 +342,11 @@ class CollegeApi {
     return list;
   }
 
-  /// Расписание одного преподавателя на день [date].
   static Future<TeacherDay> fetchTeacherDay(int id, DateTime date) async {
     final response = await _get('/site/schedule/staff/$id/${_dateOnly(date)}');
     return parseTeacherDay(response.body);
   }
 
-  /// Разбирает страницу преподавателя: пары с кабинетом и группой.
   static TeacherDay parseTeacherDay(String raw) {
     final doc = html_parser.parse(raw);
     final header = _clean(doc.querySelector('.header3')?.text ?? '');
@@ -387,7 +378,6 @@ class CollegeApi {
     return TeacherDay(header: header, slots: slots, closed: closed);
   }
 
-  /// Достаёт подпись после «ауд.» или «гр.» в строке карточки.
   static String _labelAfter(Element row, String label) {
     final own = _clean(row.text.replaceAll(RegExp(r'\s+'), ' '));
     final pattern = RegExp(
@@ -398,11 +388,6 @@ class CollegeApi {
     return match?.group(1) ?? '';
   }
 
-  /// Загружает расписание группы на неделю, в которой находится [date].
-  ///
-  /// Сайт отдаёт полную таблицу на семестр (верхняя и нижняя недели) плюс
-  /// уточнения на конкретный день. Мы берём базу один раз и накладываем
-  /// опубликованные дни недели.
   static Future<CollegeSchedule> fetchWeek(int groupId, DateTime date) async {
     final monday = DateTime(
       date.year,
@@ -444,7 +429,6 @@ class CollegeApi {
         published.add(day.weekday);
         final current = lessons[day.weekday] ?? <Lesson>[];
         final parity = parsed.parity;
-        // Заменяем только пары этой недели, вторую неделю не трогаем.
         lessons[day.weekday] = [
           ...current.where((lesson) => lesson.week != parity),
           ...parsed.dayLessons!,
@@ -465,7 +449,6 @@ class CollegeApi {
     );
   }
 
-  /// Разбирает сохранённую страницу группы. Полезно для тестов и импорта.
   static CollegeSchedule parseHtml(
     String raw, {
     required DateTime date,
@@ -493,7 +476,8 @@ class CollegeApi {
     );
   }
 
-  static _ParsedPage _parseDay(String raw, DateTime date, int groupId) {    final doc = html_parser.parse(raw);
+  static _ParsedPage _parseDay(String raw, DateTime date, int groupId) {
+    final doc = html_parser.parse(raw);
     final bodyText = _clean(doc.body?.text ?? '').replaceAll(RegExp(r'\s+'), ' ');
     if (bodyText.contains('Страничка не найдена')) {
       throw const CollegeApiException('Группа не найдена на сайте');
@@ -876,7 +860,6 @@ class CollegeApi {
   }
 }
 
-/// Расписание преподавателя на один день.
 class TeacherDay {
   const TeacherDay({
     required this.header,
@@ -886,8 +869,6 @@ class TeacherDay {
 
   final String header;
   final List<TeacherSlot> slots;
-
-  /// Сайт пишет «Закрыто», если расписание скрыто.
   final bool closed;
 
   bool get isEmpty => slots.isEmpty;
