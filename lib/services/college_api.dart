@@ -157,18 +157,13 @@ class CollegeApi {
 
   static const String site = 'http://www.ishnk.ru';
 
-  /// Адрес PHP-прокси на бесплатном хостинге InfinityFree.
+  /// Адрес прокси на Cloudflare Workers.
   ///
-  /// Адрес начинается с `http://`: бесплатный тариф работает без SSL.
-  /// Android разрешает такие запросы (в манифесте включён
-  /// `usesCleartextTraffic`), а веб-версия на HTTPS-домене GitHub Pages
-  /// заблокирует их как mixed content. Если появится SSL — замени `http://`
-  /// на `https://`.
-  ///
-  /// Прокси понимает пути вида:
-  ///   http://zvonok-ink.page.gd/proxy.php/json/groups
-  ///   http://zvonok-ink.page.gd/proxy.php/site/schedule/...
-  static const String _webProxy = 'http://zvonok-ink.page.gd/proxy.php';
+  /// HTTPS, поэтому веб-версия на GitHub Pages тоже может обращаться к нему
+  /// без mixed content. Прокси понимает пути вида:
+  ///   https://withered-sea-4b30.galapopopo.workers.dev/json/groups
+  ///   https://withered-sea-4b30.galapopopo.workers.dev/site/schedule/...
+  static const String _webProxy = 'https://withered-sea-4b30.galapopopo.workers.dev';
 
   static const List<Bell> _fallbackBells = [
     Bell(start: 510, end: 590), // 08:30 — 09:50

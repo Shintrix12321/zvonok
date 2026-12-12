@@ -45,9 +45,9 @@ Flutter-приложение для Ишимбайского нефтяного 
    **содержимое папки проекта** (без `build`, `.dart_tool`, `node_modules`).
    Важно: `lib`, `android`, `.github` и `pubspec.yaml` должны оказаться
    в корне репозитория, а не во вложенной папке. Нажми **Commit changes**.
-3. Адрес прокси уже зашит в код: `http://zvonok-ink.page.gd/proxy.php`.
-   На хостинг нужно загрузить только `tool/proxy.php`
-   (инструкция — в [`tool/PROXY.md`](tool/PROXY.md)).
+3. Адрес прокси уже зашит в код:
+   `https://withered-sea-4b30.galapopopo.workers.dev`.
+   Это Cloudflare Workers, отдельный хостинг загружать не нужно.
 4. Settings → **Pages** → Source: **GitHub Actions**.
 5. Через 1–2 минуты (вкладка Actions → Publish site) сайт будет здесь:
    **`https://<твой-логин>.github.io/zvonok/`**
@@ -74,20 +74,18 @@ node tool\preview_server.js build\web 8123
 ## Прокси сайта (обязательно)
 
 Сайт колледжа открывается не у всех провайдеров, поэтому приложение
-ходит через прокси. Сейчас используется PHP-прокси на бесплатном
-хостинге InfinityFree:
+ходит через прокси. Сейчас используется Cloudflare Workers:
 
 ```text
-http://zvonok-ink.page.gd/proxy.php
+https://withered-sea-4b30.galapopopo.workers.dev
 ```
 
-Адрес зашит в `lib/services/college_api.dart`. На хостинг нужно загрузить
-`tool/proxy.php`; подробная инструкция и проверка — в
-[`tool/PROXY.md`](tool/PROXY.md).
+Адрес зашит в `lib/services/college_api.dart`. Прокси отдаёт
+`/json/*` и `/site/*`, подробности — в [`tool/PROXY.md`](tool/PROXY.md).
 
-Важно: бесплатный тариф работает только по HTTP. Android разрешает такие
-запросы, а веб-версия на HTTPS-домене GitHub Pages заблокирует их как
-mixed content. Для веб-версии нужен SSL или HTTPS-туннель.
+Прокси работает по HTTPS, поэтому подходит и для веб-версии на GitHub
+Pages. Если у какого-то провайдера `workers.dev` заблокирован, запасной
+вариант — PHP-прокси `tool/proxy.php` на обычном хостинге.
 
 ## Сборка: где лежит APK
 

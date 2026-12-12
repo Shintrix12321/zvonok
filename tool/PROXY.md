@@ -25,24 +25,26 @@ Flutter (Android / Web)
 
 ---
 
-## Вариант 0. InfinityFree — уже используется
+## Вариант 0. Cloudflare Workers — уже используется
 
-Прокси загружен в корень сайта `http://zvonok-ink.page.gd`:
+Адрес воркера: `https://withered-sea-4b30.galapopopo.workers.dev`.
 
-1. Файл `tool/proxy.php` лежит в корне (рядом с `index.html`).
-2. Проверка: `http://zvonok-ink.page.gd/proxy.php/healthz` — открывать
-   в браузере, он должен вернуть `"ok": true`.
-3. Расписание:
-   `http://zvonok-ink.page.gd/proxy.php/site/schedule/group/504/2026-12-11`.
+1. Проверка: `https://withered-sea-4b30.galapopopo.workers.dev/json/groups`
+   (`POST` с заголовком `X-Requested-With: XMLHttpRequest`) — должен
+   вернуться JSON со списком групп.
+2. Расписание:
+   `https://withered-sea-4b30.galapopopo.workers.dev/site/schedule/group/504/2026-12-11`.
 
 Адрес прописан в `lib/services/college_api.dart`, ничего в GitHub Actions
 настраивать не нужно.
 
-> **Ограничение InfinityFree.** У бесплатного тарифа включена защита от
-> ботов: первый заход с нового клиента отдаёт HTML-страницу с `aes.js`
-> и ставит cookie `__test` на 6 часов. Браузер её решает сам, а мобильное
-> приложение — нет, поэтому приложение вместо JSON получит эту страницу.
-> Для приложения нужен хостинг без такой защиты либо туннель (вариант 1).
+> **Если у провайдера `workers.dev` не открывается** — разверни PHP-прокси
+> из этой же папки на любом хостинге (вариант 2) и замени адрес
+> в `college_api.dart`.
+
+> **InfinityFree не подошёл:** у бесплатного тарифа включена JS-защита,
+> первый заход с нового клиента отдаёт HTML с `aes.js` и cookie `__test`.
+> Браузер её решает, а мобильное приложение — нет.
 
 ---
 
@@ -233,30 +235,28 @@ sudo certbot --nginx -d proxy.example.ru
 
 ## Подключение к приложению
 
-Сейчас в `lib/services/college_api.dart` зашит адрес InfinityFree:
+Сейчас в `lib/services/college_api.dart` зашит адрес Cloudflare Workers:
 
 ```dart
-static const String _webProxy = 'http://zvonok-ink.page.gd/proxy.php';
+static const String _webProxy = 'https://withered-sea-4b30.galapopopo.workers.dev';
 ```
 
-После загрузки `proxy.php` на хостинг проверь в браузере:
+Проверка воркера (из терминала):
 
-```text
-http://zvonok-ink.page.gd/proxy.php/healthz
+```bash
+curl -X POST -H "X-Requested-With: XMLHttpRequest" \
+  https://withered-sea-4b30.galapopopo.workers.dev/json/groups
 ```
 
-Должен вернуться JSON с `"ok": true`. Если меняешь домен или включаешь SSL,
-поправь эту строку в `college_api.dart` (для SSL замени `http://` на
-`https://`).
+Должен вернуться JSON со списком групп. Если меняешь адрес — поправь
+эту строку в `college_api.dart`.
 
 **Почему без переменной GitHub Actions:** адрес нужен один и тот же для
 APK и веб-сборки, поэтому он прописан в коде. Workflow не передают
 `ZVONOK_PROXY`.
 
-**Важно про веб-версию:** GitHub Pages открывается по HTTPS, а бесплатный
-хостинг — по HTTP. Браузер заблокирует такие запросы как mixed content.
-APK на Android работает (в манифесте разрешён cleartext). Для веб-версии
-нужен SSL или HTTPS-туннель (CloudPub).
+**Веб-версия:** адрес по HTTPS, поэтому GitHub Pages может обращаться
+к нему напрямую, без mixed content.
 
 **Локальная проверка Node-прокси:**
 

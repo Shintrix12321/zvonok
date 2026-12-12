@@ -25,10 +25,8 @@ jobs:
           channel: stable
       - run: flutter pub get
       - name: Build web
-        # Адрес прокси зашит в lib/services/college_api.dart.
-        # Важно: прокси работает по HTTP, а GitHub Pages — по HTTPS,
-        # поэтому браузер заблокирует запросы как mixed content. Веб-версия
-        # заработает после включения SSL и замены http:// на https://.
+        # Адрес прокси зашит в lib/services/college_api.dart (HTTPS),
+        # поэтому веб-версия на GitHub Pages может ходить к нему напрямую.
         run: flutter build web --release --base-href /zvonok/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

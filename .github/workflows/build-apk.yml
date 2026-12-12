@@ -33,7 +33,7 @@ jobs:
 
     - name: Build APK
       # Адрес прокси зашит в lib/services/college_api.dart:
-      # http://zvonok-ink.page.gd/proxy.php
+      # https://withered-sea-4b30.galapopopo.workers.dev
       run: flutter build apk --release --no-tree-shake-icons
 
     - name: Upload APK (Artifact)
