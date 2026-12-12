@@ -19,12 +19,20 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /**
- * Домашний виджет «Звонок»: золотая карточка со следующей парой,
- * блоком «сейчас» и точками учебной недели.
+ * Домашний виджет «Звонок»: полупрозрачная стеклянная карточка со следующей
+ * парой, блоком «сейчас» и точками учебной недели.
  *
  * Данные приходят из Flutter через home_widget в SharedPreferences
  * `HomeWidgetPreferences`, ключ `payload` — JSON, который собирает
  * lib/services/widget_service.dart.
+ *
+ * Цвет акцента читается в двух местах (в порядке приоритета):
+ *   1. FlutterSharedPreferences → `flutter.widget_color` — его пишет AppState
+ *      при сохранении настроек виджета;
+ *   2. payload.accent — запасной вариант для старых установок.
+ *
+ * Прозрачность ~75% (Color.argb) даёт эффект стекла: сквозь виджет видно
+ * обои рабочего стола, как у стеклянных карточек в самом приложении.
  */
 class ScheduleWidgetProvider : AppWidgetProvider() {
 
@@ -41,7 +49,15 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val PREFS = "HomeWidgetPreferences"
         private const val KEY = "payload"
+
+        /** Так ключ лежит в XML-файле SharedPreferences плагина Flutter. */
+        private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+        private const val FLUTTER_COLOR_KEY = "flutter.widget_color"
+
         private const val DEFAULT_ACCENT = "#D49A35"
+
+        /** 0.75 * 255 — стекло должно пропускать обои, но текст остаётся читаемым. */
+        private const val GLASS_ALPHA = 191
 
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -56,9 +72,18 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.schedule_widget)
             val payload = readPayload(context)
 
-            views.setImageViewBitmap(
-                R.id.widget_bg,
-                backgroundBitmap(context, payload?.optString("accent") ?: DEFAULT_ACCENT),
+            val accentHex = readAccent(context, payload)
+            val accent = parseColor(accentHex)
+            val glass = payload?.optBoolean("liquid", true) ?: true
+
+            // Полупрозрачный градиент вместо сплошной заливки.
+            views.setImageViewBitmap(R.id.widget_bg, backgroundBitmap(accent, glass))
+
+            // Панель «Сейчас / Дальше»: стекло или более плотная подложка.
+            views.setInt(
+                R.id.widget_now_panel,
+                "setBackgroundResource",
+                if (glass) R.drawable.widget_glass_bg else R.drawable.widget_panel,
             )
 
             if (payload == null) {
@@ -97,9 +122,9 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
 
             val size = payload.optInt("textSize", 1)
             val subjectSize = when (size) {
-                0 -> 16f
-                2 -> 21f
-                else -> 18.5f
+                0 -> 15f
+                2 -> 19.5f
+                else -> 17f
             }
             views.setTextViewTextSize(
                 R.id.widget_subject,
@@ -160,7 +185,8 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                     active -> 150
                     else -> 55
                 }
-                views.setTextColor(id, Color.argb(alpha, 58, 36, 8))
+                // Белые точки, как в предпросмотре приложения.
+                views.setTextColor(id, Color.argb(alpha, 255, 255, 255))
                 views.setTextViewTextSize(
                     id,
                     TypedValue.COMPLEX_UNIT_SP,
@@ -192,9 +218,42 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** Рисует золотой градиент со скруглёнными углами под размер виджета. */
-        private fun backgroundBitmap(context: Context, accentHex: String): Bitmap {
-            val accent = parseColor(accentHex)
+        /**
+         * Цвет из настроек Flutter. SharedPreferences плагина хранит int как
+         * Long, но на всякий случай поддерживаем Int и строку вида #RRGGBB.
+         */
+        private fun readFlutterColor(context: Context): Int? {
+            return try {
+                val prefs = context.getSharedPreferences(
+                    FLUTTER_PREFS,
+                    Context.MODE_PRIVATE,
+                )
+                when (val value = prefs.all[FLUTTER_COLOR_KEY]) {
+                    is Long -> value.toInt()
+                    is Int -> value
+                    is String -> parseColor(value)
+                    else -> null
+                }?.takeIf { it != 0 }
+            } catch (error: Exception) {
+                null
+            }
+        }
+
+        private fun readAccent(context: Context, payload: JSONObject?): String {
+            val stored = readFlutterColor(context)
+            if (stored != null) {
+                return "#%06X".format(stored and 0xFFFFFF)
+            }
+            val fromPayload = payload?.optString("accent")?.trim().orEmpty()
+            return if (fromPayload.isNotEmpty()) fromPayload else DEFAULT_ACCENT
+        }
+
+        /**
+         * Рисует градиент со скруглёнными углами под размер виджета.
+         * При glass=true все цвета получают alpha ~75%, поэтому виджет
+         * становится полупрозрачным и показывает обои.
+         */
+        private fun backgroundBitmap(accent: Int, glass: Boolean): Bitmap {
             val width = 720
             val height = 340
             val radius = 56f
@@ -202,32 +261,46 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val canvas = Canvas(bitmap)
             val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
 
+            val alpha = if (glass) GLASS_ALPHA else 255
+            val light = withAlpha(blend(accent, Color.WHITE, 0.32f), alpha)
+            val base = withAlpha(accent, alpha)
+            val deep = withAlpha(blend(accent, Color.BLACK, 0.20f), alpha)
+
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val light = blend(accent, Color.WHITE, 0.34f)
-            val deep = blend(accent, Color.BLACK, 0.18f)
             paint.shader = LinearGradient(
                 0f,
                 0f,
                 width.toFloat(),
                 height.toFloat(),
-                intArrayOf(light, accent, deep),
-                floatArrayOf(0f, 0.52f, 1f),
+                intArrayOf(light, base, deep),
+                floatArrayOf(0f, 0.50f, 1f),
                 Shader.TileMode.CLAMP,
             )
             canvas.drawRoundRect(rect, radius, radius, paint)
 
-            // Мягкий блик сверху-слева.
+            // Мягкий блик сверху — «стеклянный» отблеск.
             val shine = Paint(Paint.ANTI_ALIAS_FLAG)
             shine.shader = LinearGradient(
                 0f,
                 0f,
                 0f,
                 height * 0.55f,
-                Color.argb(70, 255, 255, 255),
+                Color.argb(if (glass) 54 else 70, 255, 255, 255),
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP,
             )
             canvas.drawRoundRect(rect, radius, radius, shine)
+
+            // Тонкая светлая рамка, чтобы край читался на любых обоях.
+            if (glass) {
+                val border = Paint(Paint.ANTI_ALIAS_FLAG)
+                border.style = Paint.Style.STROKE
+                border.strokeWidth = 3f
+                border.color = Color.argb(90, 255, 255, 255)
+                val borderRect = RectF(rect)
+                borderRect.inset(1.5f, 1.5f)
+                canvas.drawRoundRect(borderRect, radius, radius, border)
+            }
             return bitmap
         }
 
@@ -237,6 +310,10 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             } catch (error: Exception) {
                 Color.parseColor(DEFAULT_ACCENT)
             }
+        }
+
+        private fun withAlpha(color: Int, alpha: Int): Int {
+            return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
         }
 
         private fun blend(base: Int, overlay: Int, amount: Float): Int {

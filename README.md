@@ -37,38 +37,63 @@ Flutter-приложение для Ишимбайского нефтяного 
 
 ### Публикация за 3 минуты (без установки программ)
 
-В репозитории уже лежит **готовая собранная папка `site`** — её не нужно
-пересобирать. Достаточно:
+Сайт собирается автоматически на GitHub Actions из исходников — папку
+`site/` использовать не нужно, это старая сборка.
 
 1. На github.com: **New repository** → имя `zvonok` → Create.
 2. На странице репозитория: **Add file → Upload files** → перетащи
-   папку `school-widget` целиком (внутри лежат и `site`, и workflow).
-   Нажми **Commit changes**.
-3. Settings → **Pages** → Source: **GitHub Actions**.
-4. Через 1–2 минуты (вкладка Actions → Publish site) сайт будет здесь:
+   **содержимое папки проекта** (без `build`, `.dart_tool`, `node_modules`).
+   Важно: `lib`, `android`, `.github` и `pubspec.yaml` должны оказаться
+   в корне репозитория, а не во вложенной папке. Нажми **Commit changes**.
+3. Адрес прокси уже зашит в код: `http://zvonok-ink.page.gd/proxy.php`.
+   На хостинг нужно загрузить только `tool/proxy.php`
+   (инструкция — в [`tool/PROXY.md`](tool/PROXY.md)).
+4. Settings → **Pages** → Source: **GitHub Actions**.
+5. Через 1–2 минуты (вкладка Actions → Publish site) сайт будет здесь:
    **`https://<твой-логин>.github.io/zvonok/`**
-   (если репозиторий назвать иначе — поменяй `zvonok` в `site/index.html`
-   и в `.github/workflows/publish.yml`).
+   (если репозиторий назвать иначе — поменяй `zvonok` в
+   `.github/workflows/publish.yml`).
 
-Уведомления в вебе: пока вкладка или установленное приложение открыто,
-приходит уведомление «Доступно расписание». Для уведомлений при закрытом
-приложении нужен сервер с Web Push (см. ниже).
+Уведомления: в Android-приложении приходит «Доступно расписание», пока
+приложение открыто или свёрнуто. В веб-версии и при полностью закрытом
+приложении уведомлений пока нет — для этого нужен отдельный сервер
+с Web Push.
 
-## Сервер с уведомлениями (необязательно)
+## Локальный предпросмотр (необязательно)
+
+В папке проекта:
 
 ```powershell
-cd school-widget
 npm install ws
 node tool\preview_server.js build\web 8123
 ```
 
-Сервер раз в минуту проверяет сайт колледжа для выбранной группы и
-присылает событие в открытые вкладки.
+Это вспомогательный сервер для разработки: отдаёт собранный веб и умеет
+проксировать сайт колледжа. Само приложение его не использует.
+
+## Прокси сайта (обязательно)
+
+Сайт колледжа открывается не у всех провайдеров, поэтому приложение
+ходит через прокси. Сейчас используется PHP-прокси на бесплатном
+хостинге InfinityFree:
+
+```text
+http://zvonok-ink.page.gd/proxy.php
+```
+
+Адрес зашит в `lib/services/college_api.dart`. На хостинг нужно загрузить
+`tool/proxy.php`; подробная инструкция и проверка — в
+[`tool/PROXY.md`](tool/PROXY.md).
+
+Важно: бесплатный тариф работает только по HTTP. Android разрешает такие
+запросы, а веб-версия на HTTPS-домене GitHub Pages заблокирует их как
+mixed content. Для веб-версии нужен SSL или HTTPS-туннель.
 
 ## Сборка: где лежит APK
 
 Готовый APK для Android: `build\app\outputs\flutter-apk\app-release.apk`
-(после `flutter build apk --release`). Скопируй его на телефон и установи
+(после `flutter build apk --release`).
+Скопируй его на телефон и установи
 (разреши «Установка из неизвестных источников»).
 
 ## iOS
@@ -79,12 +104,15 @@ node tool\preview_server.js build\web 8123
 
 ## Запуск из исходников
 
+В папке проекта:
+
 ```powershell
-$env:Path = "$env:LOCALAPPDATA\Temp\opencode\flutter-sdk\flutter\bin;$env:Path"
-cd school-widget
 flutter pub get
 flutter run
 ```
+
+Если команда `flutter` не найдена, добавь `flutter\bin` в `PATH`
+(или запускай `flutter.bat` по полному пути).
 
 ### Живой предпросмотр в браузере
 
@@ -115,7 +143,7 @@ flutter build apk --release
 Готовый APK для iPhone собрать нельзя: Apple подписывает приложения только
 через Xcode на macOS. Порядок:
 
-1. Скопировать папку `school-widget` на Mac, выполнить `flutter pub get`.
+1. Скопировать папку проекта на Mac, выполнить `flutter pub get`.
 2. `open ios/Runner.xcworkspace` (нужен CocoaPods: `sudo gem install cocoapods`).
 3. В Xcode → Runner → Signing & Capabilities: выбрать свой Apple ID (или
    команду разработчика), сменить Bundle Identifier на уникальный.
@@ -133,8 +161,8 @@ flutter build apk --release
   открыто или свёрнуто (автообновление раз в минуту). Когда приложение
   полностью закрыто, система не даёт Flutter обращаться к сайту.
   Для фоновой проверки нужен сервер с push-уведомлениями.
-- Сайт колледжа работает по HTTP — в приложении включён cleartext
-  (Android) и исключение ATS (iOS).
+- Прокси может быть HTTPS (CloudPub, VPS) или HTTP при локальной
+  разработке — поэтому в Android включён cleartext, а в iOS — исключение ATS.
 - Время в пути считается по введённым минутам, без пробок.
 
 ## Связь

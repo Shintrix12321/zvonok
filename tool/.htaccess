@@ -1,0 +1,21 @@
+# Красивые пути для PHP-прокси: /json/... и /site/... → proxy.php.
+# Файл кладётся рядом с proxy.php в корень сайта. Необязателен: адрес
+# /proxy.php/json/... работает и без него, но с ним доступны и короткие пути.
+
+# Разрешаем путь после имени скрипта (/proxy.php/json/groups).
+AcceptPathInfo On
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(json/.*|site/.*)$ proxy.php?route=$1 [QSA,L]
+    RewriteRule ^healthz$ proxy.php?route=/healthz [L]
+    RewriteRule ^health$ proxy.php?route=/health [L]
+</IfModule>
+
+# При смене учебного года раскомментируй и поправь:
+# SetEnv UPSTREAM_PREFIX /2026
+
+# Необязательные настройки:
+# SetEnv CACHE_TTL 15
+# SetEnv RATE_LIMIT_PER_MIN 240

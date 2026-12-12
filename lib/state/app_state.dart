@@ -19,6 +19,11 @@ class AppState extends ChangeNotifier {
   static const _kWidget = 'widget.v1';
   static const _kRoad = 'road.v1';
 
+  /// Android-виджет читает этот ключ напрямую из FlutterSharedPreferences.
+  /// Плагин сам добавляет префикс `flutter.`, поэтому нативно ключ выглядит
+  /// как `flutter.widget_color`.
+  static const _kWidgetColor = 'widget_color';
+
   late SharedPreferences _prefs;
 
   Schedule _schedule = DemoData.schedule();
@@ -78,6 +83,8 @@ class AppState extends ChangeNotifier {
     } catch (error) {
       debugPrint('Не удалось прочитать сохранённые данные: $error');
     }
+    // Дублируем цвет виджета в отдельный ключ: его читает Kotlin-провайдер.
+    await _prefs.setInt(_kWidgetColor, _widgetSettings.accent);
     _ready = true;
     _fingerprint = _fingerprintOf(_schedule);
     unawaited(NotificationService.init());
@@ -351,6 +358,7 @@ class AppState extends ChangeNotifier {
     await _prefs.setString(_kAppearance, jsonEncode(_appearance.toJson()));
     await _prefs.setString(_kWidget, jsonEncode(_widgetSettings.toJson()));
     await _prefs.setString(_kRoad, jsonEncode(_road.toJson()));
+    await _prefs.setInt(_kWidgetColor, _widgetSettings.accent);
     await _syncWidget();
   }
 

@@ -5,6 +5,11 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+# Нужно для создания GitHub Release (по умолчанию у новых репозиториев
+# токен только на чтение).
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,6 +32,8 @@ jobs:
       run: flutter pub get
 
     - name: Build APK
+      # Адрес прокси зашит в lib/services/college_api.dart:
+      # http://zvonok-ink.page.gd/proxy.php
       run: flutter build apk --release --no-tree-shake-icons
 
     - name: Upload APK (Artifact)

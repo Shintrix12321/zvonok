@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Домашний виджет «Звонок».
+
+    Слои:
+      1. widget_bg — растянутый градиент, который рисует Kotlin (полупрозрачный
+         для эффекта стекла).
+      2. Контент — горизонтальный LinearLayout с Gravity. baselineAligned=false
+         обязателен: иначе LinearLayout выравнивает weighted-колонки по базовой
+         линии текста и блоки начинают наезжать друг на друга.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <ImageView
         android:id="@+id/widget_bg"
@@ -14,50 +27,59 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:clipChildren="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="18dp"
-        android:paddingTop="14dp"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="12dp">
 
+        <!-- Левая колонка: заголовок, день, предмет, кабинет, точки недели. -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:gravity="start"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/widget_header"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:letterSpacing="0.14"
                 android:maxLines="1"
                 android:text="СЛЕДУЮЩАЯ ПАРА"
-                android:textColor="#8A5B12"
+                android:textColor="#C7FFFFFF"
                 android:textSize="8.5sp" />
 
             <TextView
                 android:id="@+id/widget_when"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textColor="#6B4A1B"
+                android:textColor="#EBFFFFFF"
                 android:textSize="10.5sp" />
 
             <TextView
                 android:id="@+id/widget_subject"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:maxLines="2"
-                android:textColor="#2B1B04"
-                android:textSize="18.5sp" />
+                android:textColor="#FFFFFF"
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/widget_meta"
@@ -65,15 +87,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textColor="#7A5320"
-                android:textSize="10.5sp" />
+                android:textColor="#ADFFFFFF"
+                android:textSize="10sp" />
 
             <LinearLayout
                 android:id="@+id/widget_dots"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="7dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
                 <TextView
@@ -113,24 +137,28 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Правая стеклянная панель «Сейчас / Дальше». -->
         <LinearLayout
             android:id="@+id/widget_now_panel"
             android:layout_width="104dp"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
             android:layout_marginStart="12dp"
-            android:background="@drawable/widget_panel"
+            android:background="@drawable/widget_glass_bg"
             android:orientation="vertical"
             android:padding="9dp">
 
             <TextView
                 android:id="@+id/widget_now_label"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:letterSpacing="0.1"
                 android:maxLines="1"
                 android:text="СЕЙЧАС"
-                android:textColor="#8A5B12"
+                android:textColor="#C7FFFFFF"
                 android:textSize="7.5sp" />
 
             <TextView
@@ -140,8 +168,9 @@
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:maxLines="3"
-                android:textColor="#3A2408"
+                android:textColor="#FFFFFF"
                 android:textSize="11.5sp" />
 
             <TextView
@@ -150,8 +179,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="2"
-                android:textColor="#7A5320"
+                android:textColor="#EBFFFFFF"
                 android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>

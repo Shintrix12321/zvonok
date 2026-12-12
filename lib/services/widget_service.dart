@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../models/schedule.dart';
-import '../theme/app_theme.dart';
 import '../utils/date_ru.dart';
 import '../utils/schedule_math.dart';
 
@@ -114,7 +113,9 @@ class WidgetService {
     return {
       'v': 1,
       'updated': now.millisecondsSinceEpoch,
-      'accent': colorToHex(AppTheme.accentFor(appearance).toARGB32()),
+      // Цвет из настроек виджета — тот же, что читает Kotlin из
+      // `flutter.widget_color`. iOS и веб-предпросмотр берут его отсюда.
+      'accent': colorToHex(settings.accent),
       'liquid': settings.liquidGlass,
       'showNowNext': settings.showNowNext,
       'showDate': settings.showDate,
@@ -164,7 +165,8 @@ class WidgetService {
     }
   }
 
-  static String colorToHex(int color) {    final value = color & 0xFFFFFF;
+  static String colorToHex(int color) {
+    final value = color & 0xFFFFFF;
     return '#${value.toRadixString(16).padLeft(6, '0').toUpperCase()}';
   }
 

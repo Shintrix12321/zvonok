@@ -156,7 +156,19 @@ class CollegeApi {
   const CollegeApi._();
 
   static const String site = 'http://www.ishnk.ru';
-  static const String _webProxy = 'https://withered-sea-4b30.galapopopo.workers.dev';
+
+  /// Адрес PHP-прокси на бесплатном хостинге InfinityFree.
+  ///
+  /// Адрес начинается с `http://`: бесплатный тариф работает без SSL.
+  /// Android разрешает такие запросы (в манифесте включён
+  /// `usesCleartextTraffic`), а веб-версия на HTTPS-домене GitHub Pages
+  /// заблокирует их как mixed content. Если появится SSL — замени `http://`
+  /// на `https://`.
+  ///
+  /// Прокси понимает пути вида:
+  ///   http://zvonok-ink.page.gd/proxy.php/json/groups
+  ///   http://zvonok-ink.page.gd/proxy.php/site/schedule/...
+  static const String _webProxy = 'http://zvonok-ink.page.gd/proxy.php';
 
   static const List<Bell> _fallbackBells = [
     Bell(start: 510, end: 590), // 08:30 — 09:50
@@ -170,8 +182,11 @@ class CollegeApi {
   ];
 
   static Uri _uri(String path) {
-    // Теперь ВСЕГДА используем прокси (и на Android, и на Web)
-    return Uri.parse('$_webProxy$path');
+    // Всегда используем прокси: и на Android, и в Web.
+    final base = _webProxy.endsWith('/')
+        ? _webProxy.substring(0, _webProxy.length - 1)
+        : _webProxy;
+    return Uri.parse('$base$path');
   }
 
   static Future<http.Response> _get(String path) async {

@@ -5,11 +5,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Публикация через официальный GitHub Pages (Source: GitHub Actions).
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +24,23 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build web --release --base-href /zvonok/
-      - name: Публикация в ветку gh-pages
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Build web
+        # Адрес прокси зашит в lib/services/college_api.dart.
+        # Важно: прокси работает по HTTP, а GitHub Pages — по HTTPS,
+        # поэтому браузер заблокирует запросы как mixed content. Веб-версия
+        # заработает после включения SSL и замены http:// на https://.
+        run: flutter build web --release --base-href /zvonok/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build/web
-          publish_branch: gh-pages
-          force_orphan: true
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

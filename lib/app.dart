@@ -141,8 +141,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ),
         ),
-        // Вот она, панель, прижатая к низу:
-        bottomNavigationBar: NavDock(index: _index, onSelect: _goTo),
+        // Панель прижата к низу, но не залезает на системную навигацию.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: NavDock(index: _index, onSelect: _goTo),
+        ),
       ),
     );
   }

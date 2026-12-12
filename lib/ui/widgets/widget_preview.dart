@@ -29,7 +29,9 @@ class WidgetPreview extends StatelessWidget {
     final after = snapshot.current != null
         ? snapshot.next
         : snapshot.afterNext;
-    final accent = AppTheme.accentFor(appearance);
+    // Превью должно совпадать с нативным виджетом: берём цвет из настроек
+    // виджета, а не из темы приложения.
+    final accent = Color(settings.accent);
     final textScale = switch (settings.textSize) {
       0 => 0.92,
       2 => 1.1,

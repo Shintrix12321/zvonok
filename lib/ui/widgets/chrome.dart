@@ -76,10 +76,10 @@ class NavDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     
-    // Убрали SafeArea отсюда, чтобы панель прилипла к низу.
-    // Отступ слева/справа/снизу оставили 14/14/8 (чтобы чуть-чуть отступало от краев).
+    // SafeArea теперь снаружи (lib/app.dart). Нижний отступ 24 поднимает
+    // панель над системной навигацией и не даёт ей перекрывать контент.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), 
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
       child: GlassCard(
         radius: 27,
         blur: 26,
