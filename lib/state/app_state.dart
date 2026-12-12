@@ -19,6 +19,9 @@ class AppState extends ChangeNotifier {
   static const _kWidget = 'widget.v1';
   static const _kRoad = 'road.v1';
 
+  /// Пройден ли приветственный экран. Первый запуск — `false`.
+  static const _kOnboarding = 'onboarding.v1';
+
   /// Android-виджет читает этот ключ напрямую из FlutterSharedPreferences.
   /// Плагин сам добавляет префикс `flutter.`, поэтому нативно ключ выглядит
   /// как `flutter.widget_color`.
@@ -34,6 +37,7 @@ class AppState extends ChangeNotifier {
   int _selectedWeekday = DateTime.now().weekday;
   int _weekOffset = 0;
   bool _ready = false;
+  bool _onboardingDone = false;
   DateTime _now = DateTime.now();
   Timer? _clock;
   bool _syncing = false;
@@ -48,6 +52,7 @@ class AppState extends ChangeNotifier {
   RoadSettings get road => _road;
   int get selectedWeekday => _selectedWeekday;
   bool get isReady => _ready;
+  bool get onboardingDone => _onboardingDone;
   DateTime get now => _now;
   bool get syncing => _syncing;
   String? get syncError => _syncError;
@@ -55,6 +60,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    _onboardingDone = _prefs.getBool(_kOnboarding) ?? false;
     try {
       final rawSchedule = _prefs.getString(_kSchedule);
       if (rawSchedule != null) {
@@ -125,7 +131,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// Выбирает группу на сайте колледжа и сразу загружает её расписание.
-  Future<void> selectGroup(CollegeGroup group) async {
+  ///
+  /// [requestNotifications] выключают на онбординге: там разрешение
+  /// спрашивается отдельным шагом со своей кнопкой.
+  Future<void> selectGroup(
+    CollegeGroup group, {
+    bool requestNotifications = true,
+  }) async {
     _schedule = Schedule(
       bells: _schedule.bells,
       lessons: const {},
@@ -138,9 +150,27 @@ class AppState extends ChangeNotifier {
     _syncError = null;
     _fingerprint = '';
     await _commit();
-    unawaited(NotificationService.requestPermission());
+    if (requestNotifications) {
+      unawaited(NotificationService.requestPermission());
+    }
     unawaited(ScheduleWatcher.instance.watch(group));
     unawaited(refreshSchedule());
+  }
+
+  /// Завершает приветственный экран: флаг хранится в SharedPreferences.
+  Future<void> completeOnboarding() async {
+    if (_onboardingDone) return;
+    _onboardingDone = true;
+    notifyListeners();
+    await _prefs.setBool(_kOnboarding, true);
+  }
+
+  /// Снова показывает знакомство при следующем запуске (и сразу сейчас).
+  Future<void> restartOnboarding() async {
+    if (!_onboardingDone) return;
+    _onboardingDone = false;
+    notifyListeners();
+    await _prefs.setBool(_kOnboarding, false);
   }
 
   /// Обновляет расписание с сайта колледжа.

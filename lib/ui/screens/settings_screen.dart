@@ -221,6 +221,20 @@ class SettingsScreen extends StatelessWidget {
         Entrance(
           index: 9,
           child: LinkTile(
+            title: 'Пройти знакомство заново',
+            subtitle: 'Четыре шага: VPN, группа и уведомления',
+            leading: const SoftIcon(
+              Icons.tips_and_updates_rounded,
+              color: Color(0xFF8AD9C0),
+              size: 38,
+            ),
+            onTap: () => _restartOnboarding(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Entrance(
+          index: 9,
+          child: LinkTile(
             title: 'О приложении',
             subtitle: 'Звонок · расписание колледжа и виджет',
             leading: const SoftIcon(
@@ -316,6 +330,10 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _restartOnboarding(BuildContext context) async {
+    await AppScope.of(context).restartOnboarding();
   }
 
   void _about(BuildContext context) {

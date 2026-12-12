@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
+import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/overview_screen.dart';
 import 'ui/screens/road_screen.dart';
 import 'ui/screens/schedule_screen.dart';
@@ -51,11 +52,37 @@ class ZvonokApp extends StatelessWidget {
                   ),
                 );
               },
-              home: const AppShell(),
+              home: _StartScreen(state: state),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Выбирает стартовый экран: знакомство при первом запуске, затем расписание.
+class _StartScreen extends StatelessWidget {
+  const _StartScreen({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(animation),
+          child: child,
+        ),
+      ),
+      child: state.onboardingDone
+          ? const AppShell(key: ValueKey('shell'))
+          : const OnboardingScreen(key: ValueKey('onboarding')),
     );
   }
 }
