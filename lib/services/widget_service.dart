@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
@@ -29,9 +29,12 @@ class WidgetService {
         appearance: appearance,
       );
       await HomeWidget.setAppGroupId(appGroupId);
+      await HomeWidget.saveWidgetData<String>('payload', jsonEncode(payload));
+      // Цвет дублируем отдельным ключом: нативная часть читает его сразу,
+      // не дожидаясь разбора payload. Это делает смену цвета мгновенной.
       await HomeWidget.saveWidgetData<String>(
-        'payload',
-        jsonEncode(payload),
+        'accent',
+        colorToHex(settings.accent),
       );
       await HomeWidget.updateWidget(
         androidName: androidWidget,
@@ -50,9 +53,7 @@ class WidgetService {
   }) {
     final snapshot = ScheduleMath.snapshot(now, schedule);
     final header = snapshot.current ?? snapshot.next;
-    final after = snapshot.current != null
-        ? snapshot.next
-        : snapshot.afterNext;
+    final after = snapshot.current != null ? snapshot.next : snapshot.afterNext;
 
     var headerLabel = 'СЛЕДУЮЩАЯ ПАРА';
     if (snapshot.current != null) {
@@ -85,7 +86,8 @@ class WidgetService {
       } else if (sameDay(next.start, now.add(const Duration(days: 1)))) {
         chip = 'завтра в ${next.bell.startLabel}';
       } else {
-        chip = '${kWeekdaysShort[next.start.weekday - 1]}, '
+        chip =
+            '${kWeekdaysShort[next.start.weekday - 1]}, '
             '${shortDate(next.start)}';
       }
     } else {
@@ -95,7 +97,7 @@ class WidgetService {
     final nowTitle = snapshot.current?.lesson.subject ?? 'Свободное время';
     final nowSubtitle = snapshot.current != null
         ? 'до ${snapshot.current!.bell.endLabel}'
-            '${snapshot.current!.lesson.room.isEmpty ? '' : ' · ауд. ${snapshot.current!.lesson.room}'}'
+              '${snapshot.current!.lesson.room.isEmpty ? '' : ' · ауд. ${snapshot.current!.lesson.room}'}'
         : snapshot.next != null
         ? 'Занятий сейчас нет'
         : 'Сегодня пар больше нет';
@@ -145,7 +147,8 @@ class WidgetService {
       'todayIndex': now.weekday - 1,
       'hasNext': header != null,
       'nowIsLesson': snapshot.current != null,
-      'minutes': snapshot.current?.minutesLeft(now) ??
+      'minutes':
+          snapshot.current?.minutesLeft(now) ??
           snapshot.next?.minutesUntil(now) ??
           0,
     };

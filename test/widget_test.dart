@@ -5,6 +5,7 @@ import 'package:zvonok/data/demo_data.dart';
 import 'package:zvonok/models/schedule.dart';
 import 'package:zvonok/services/college_api.dart';
 import 'package:zvonok/services/update_service.dart';
+import 'package:zvonok/services/widget_service.dart';
 import 'package:zvonok/utils/schedule_math.dart';
 import 'package:zvonok/version.g.dart';
 
@@ -98,5 +99,14 @@ void main() {
     ).firstMatch(pubspec);
     expect(match, isNotNull);
     expect(kAppVersion, match!.group(1));
+  });
+
+  test('цвет виджета попадает в данные для главного экрана', () {
+    final payload = WidgetService.buildPayload(
+      DateTime(2026, 12, 7, 8),
+      schedule: DemoData.schedule(),
+      settings: const WidgetSettings(accent: 0xFF6EA8E8),
+    );
+    expect(payload['accent'], '#6EA8E8');
   });
 }

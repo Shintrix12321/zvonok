@@ -27,9 +27,9 @@ import kotlin.math.roundToInt
  * lib/services/widget_service.dart.
  *
  * Цвет акцента читается в двух местах (в порядке приоритета):
- *   1. FlutterSharedPreferences → `flutter.widget_color` — его пишет AppState
- *      при сохранении настроек виджета;
- *   2. payload.accent — запасной вариант для старых установок.
+ *   1. payload.accent — Flutter пишет его при каждом сохранении настроек;
+ *   2. FlutterSharedPreferences → `flutter.widget_color` — старый способ,
+ *      оставлен для установок, где payload ещё не обновился.
  *
  * Прозрачность ~75% (Color.argb) даёт эффект стекла: сквозь виджет видно
  * обои рабочего стола, как у стеклянных карточек в самом приложении.
@@ -240,12 +240,26 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         }
 
         private fun readAccent(context: Context, payload: JSONObject?): String {
+            // Сначала — свежий payload: он сохраняется тем же commit(),
+            // что и сами данные виджета, поэтому цвет меняется сразу.
+            val fromPayload = payload?.optString("accent")?.trim().orEmpty()
+            if (fromPayload.isNotEmpty()) return fromPayload
+
+            val fromHomeWidget = try {
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString("accent", null)
+                    ?.trim()
+                    .orEmpty()
+            } catch (error: Exception) {
+                ""
+            }
+            if (fromHomeWidget.isNotEmpty()) return fromHomeWidget
+
             val stored = readFlutterColor(context)
             if (stored != null) {
                 return "#%06X".format(stored and 0xFFFFFF)
             }
-            val fromPayload = payload?.optString("accent")?.trim().orEmpty()
-            return if (fromPayload.isNotEmpty()) fromPayload else DEFAULT_ACCENT
+            return DEFAULT_ACCENT
         }
 
         /**

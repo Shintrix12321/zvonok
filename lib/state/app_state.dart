@@ -164,14 +164,6 @@ class AppState extends ChangeNotifier {
     await _prefs.setBool(_kOnboarding, true);
   }
 
-  /// Снова показывает знакомство при следующем запуске (и сразу сейчас).
-  Future<void> restartOnboarding() async {
-    if (!_onboardingDone) return;
-    _onboardingDone = false;
-    notifyListeners();
-    await _prefs.setBool(_kOnboarding, false);
-  }
-
   /// Обновляет расписание с сайта колледжа.
   ///
   /// Если [notifyChange] включён и расписание реально изменилось,

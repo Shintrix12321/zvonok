@@ -3,4 +3,4 @@
 /// В репозитории лежит значение, совпадающее с `version` в `pubspec.yaml`.
 /// При сборке релиза GitHub Actions перезаписывает файл актуальной версией,
 /// поэтому в приложении и на GitHub всегда одна и та же версия.
-const String kAppVersion = '1.0.32';
+const String kAppVersion = '1.0.33';

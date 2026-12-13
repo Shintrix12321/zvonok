@@ -498,11 +498,11 @@ class _MiniToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44,
-      height: 26,
+      width: 38,
+      height: 22,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(11),
         gradient: const LinearGradient(
           colors: [Color(0xFF5AA0FF), Color(0xFF1350E0)],
         ),
@@ -517,8 +517,8 @@ class _MiniToggle extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerRight,
         child: Container(
-          width: 20,
-          height: 20,
+          width: 16,
+          height: 16,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
             color: Colors.white,
@@ -563,7 +563,7 @@ class _StepRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        SizedBox(width: 30, height: 30, child: Center(child: icon)),
+        SizedBox(width: 38, height: 30, child: Center(child: icon)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(label, style: inter(size: 14, weight: FontWeight.w500)),
@@ -1154,17 +1154,9 @@ class _NotifySlide extends StatelessWidget {
           const SizedBox(height: 26),
           GlassPanel(
             radius: 26,
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
             child: Row(
               children: [
-                Image.asset(
-                  'assets/icons/bell.png',
-                  width: 42,
-                  height: 42,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                ),
-                const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1185,7 +1177,7 @@ class _NotifySlide extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 PillSwitch(value: enabled, onChanged: onToggle),
               ],
             ),

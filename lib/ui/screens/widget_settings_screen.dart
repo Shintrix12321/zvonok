@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
 import '../../models/schedule.dart';
@@ -72,6 +75,53 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         ),
       ),
     );
+  }
+
+  /// На iPhone готового APK нет, поэтому кнопка открывает PDF-инструкцию.
+  static const String _iosGuideUrl =
+      'https://drive.google.com/file/d/1M7_EZOMKs5X6yKzZNI6MV-CRNFLImwCu/'
+      'view?usp=drivesdk';
+
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _addToHome() async {
+    if (_isAndroid) {
+      await _pin();
+      return;
+    }
+    if (_isIOS) {
+      await _openIosGuide();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Виджет добавляется в приложении на Android или iPhone'),
+      ),
+    );
+  }
+
+  Future<void> _openIosGuide() async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(_iosGuideUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      await Clipboard.setData(const ClipboardData(text: _iosGuideUrl));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось открыть PDF. Ссылка скопирована'),
+        ),
+      );
+    }
   }
 
   @override
@@ -228,8 +278,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           title: 'Жидкое стекло',
           subtitle: 'Полупрозрачная панель «Сейчас / Дальше»',
           value: _draft.liquidGlass,
-          onChanged: (value) =>
-              _update(_draft.copyWith(liquidGlass: value)),
+          onChanged: (value) => _update(_draft.copyWith(liquidGlass: value)),
           leading: const SoftIcon(
             Icons.blur_on_rounded,
             color: Color(0xFF8FB9FF),
@@ -241,8 +290,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           title: 'Блок «Сейчас / Дальше»',
           subtitle: 'Статус пары и следующее занятие',
           value: _draft.showNowNext,
-          onChanged: (value) =>
-              _update(_draft.copyWith(showNowNext: value)),
+          onChanged: (value) => _update(_draft.copyWith(showNowNext: value)),
         ),
         const SizedBox(height: 8),
         ToggleTile(
@@ -256,8 +304,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           title: 'Точки недели',
           subtitle: 'Семь отметок внизу панели',
           value: _draft.showWeekDots,
-          onChanged: (value) =>
-              _update(_draft.copyWith(showWeekDots: value)),
+          onChanged: (value) => _update(_draft.copyWith(showWeekDots: value)),
         ),
         const SizedBox(height: 20),
         const SectionLabel('Размер текста'),
@@ -321,7 +368,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'КАК ДОБАВИТЬ',
+                      'ДОБАВИТЬ ВИДЖЕТ',
                       style: inter(
                         size: 9.5,
                         weight: FontWeight.w600,
@@ -331,28 +378,51 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Удерживай пустое место на главном экране → «Виджеты» → '
-                  'найди «Звонок». На iPhone виджет добавляется из галереи '
-                  'виджетов после установки приложения.',
-                  style: inter(size: 11.5, height: 1.6, color: kTextMuted),
-                ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _pinBusy ? null : _pin,
-                    icon: const Icon(Icons.add_to_home_screen_rounded,
-                        size: 18),
-                    label: const Text('Добавить на главный экран'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 46),
-                      backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      foregroundColor: kTextPrimary,
+                if (_isAndroid)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _pinBusy ? null : _addToHome,
+                      icon: const Icon(
+                        Icons.add_to_home_screen_rounded,
+                        size: 18,
+                      ),
+                      label: const Text('Добавить на главный экран'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 46),
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: kTextPrimary,
+                      ),
+                    ),
+                  )
+                else if (_isIOS) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _addToHome,
+                      icon: const Icon(
+                        Icons.add_to_home_screen_rounded,
+                        size: 18,
+                      ),
+                      label: const Text('Добавить на главный экран'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 46),
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: kTextPrimary,
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'На iPhone откроется PDF-инструкция по установке виджета.',
+                    style: inter(size: 11, height: 1.45, color: kTextMuted),
+                  ),
+                ] else
+                  Text(
+                    'Виджет добавляется в приложении на Android или iPhone.',
+                    style: inter(size: 11.5, height: 1.5, color: kTextMuted),
+                  ),
               ],
             ),
           ),
@@ -443,9 +513,7 @@ class _HueWheelState extends State<_HueWheel> {
           child: SizedBox(
             width: size,
             height: size,
-            child: CustomPaint(
-              painter: _HueWheelPainter(widget.color),
-            ),
+            child: CustomPaint(painter: _HueWheelPainter(widget.color)),
           ),
         );
       },
@@ -515,9 +583,9 @@ class _HueWheelPainter extends CustomPainter {
 
     final hue = HSVColor.fromColor(color).hue;
     final angle = hue * math.pi / 180;
-    final thumb = center +
-        Offset(math.cos(angle), math.sin(angle)) *
-            (outer - ringWidth / 2);
+    final thumb =
+        center +
+        Offset(math.cos(angle), math.sin(angle)) * (outer - ringWidth / 2);
     canvas.drawCircle(
       thumb,
       11,

@@ -458,51 +458,63 @@ class PillSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onChanged(!value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        width: 54,
-        height: 32,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: value
-                ? const [Color(0xFF5AA0FF), Color(0xFF1350E0)]
-                : const [Color(0x33FFFFFF), Color(0x1AFFFFFF)],
-          ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: value ? 0.55 : 0.22),
-          ),
-          boxShadow: [
-            if (value)
-              BoxShadow(
-                color: const Color(0xFF2E7BFF).withValues(alpha: 0.55),
-                blurRadius: 16,
-                spreadRadius: -1,
-              ),
-          ],
-        ),
-        child: AnimatedAlign(
+    return Semantics(
+      button: true,
+      toggled: value,
+      label: 'Уведомления',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!value),
+        child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 26,
-            height: 26,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-              boxShadow: [
+          width: 54,
+          height: 32,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: value ? null : const Color(0xFF1B2740),
+            gradient: value
+                ? const LinearGradient(
+                    colors: [Color(0xFF5AA0FF), Color(0xFF1350E0)],
+                  )
+                : null,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: value ? 0.55 : 0.28),
+            ),
+            boxShadow: [
+              if (value)
                 BoxShadow(
-                  color: Color(0x40000000),
+                  color: const Color(0xFF2E7BFF).withValues(alpha: 0.55),
+                  blurRadius: 16,
+                  spreadRadius: -1,
+                )
+              else
+                const BoxShadow(
+                  color: Color(0x33000000),
                   blurRadius: 6,
                   offset: Offset(0, 2),
                 ),
-              ],
+            ],
+          ),
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x40000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
