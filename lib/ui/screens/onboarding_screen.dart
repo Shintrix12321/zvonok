@@ -1,20 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app.dart';
 import '../../services/college_api.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
-import '../widgets/aurora_background.dart';
-import '../widgets/glass_card.dart';
-import '../widgets/zvonok_logo.dart';
+import '../onboarding/onboarding_backdrop.dart';
+import '../onboarding/onboarding_widgets.dart';
 
 /// Приветственный экран первого запуска.
 ///
-/// Четыре шага в [PageView]: VPN, группа, уведомления и финал.
-/// Факт прохождения хранится в SharedPreferences (см. `AppState`).
+/// Шесть шагов в [PageView]: знакомство, VPN, тема, группа, уведомления
+/// и финал. Факт прохождения хранится в SharedPreferences (см. `AppState`).
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -22,14 +20,35 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
+/// Порядок тем как в макете: Глубина, Иней, Аметист, Полночь, Сапфир, Космос,
+/// Графит, Янтарь (индексы в [kPalettes]).
+const List<int> _themeOrder = [3, 4, 5, 0, 1, 2, 6, 7];
+
+const Map<int, String> _themeHints = {
+  3: 'Тёмный с бирюзовым акцентом',
+  4: 'Свежий и прохладный',
+  5: 'Роскошный фиолетовый',
+  0: 'Глубокая ночь',
+  1: 'Насыщенный синий',
+  2: 'Космическая атмосфера',
+  6: 'Строгий и стильный',
+  7: 'Тёплый золотистый',
+};
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _pagesCount = 4;
+  static const int _pagesCount = 6;
 
   final PageController _pages = PageController();
+
   Future<List<CollegeGroup>>? _groups;
   CollegeGroup? _group;
-  bool _notifying = false;
+  bool _savingGroup = false;
+  bool _askingNotifications = false;
   bool _finishing = false;
+  bool _notifications = true;
+
+  String _query = '';
+  int? _course;
 
   @override
   void initState() {
@@ -56,77 +75,110 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _groups = CollegeApi.fetchGroups());
   }
 
-  Future<void> _confirmGroup(CollegeGroup group) async {
+  void _selectTheme(int index) {
     final state = AppScope.of(context);
-    setState(() => _group = group);
+    final palette = kPalettes[index];
+    unawaited(
+      state.setAppearance(
+        state.appearance.copyWith(
+          palette: index,
+          accent: palette.accent?.toARGB32() ?? state.appearance.accent,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmGroup() async {
+    final group = _group;
+    if (group == null || _savingGroup) return;
+    final state = AppScope.of(context);
+    setState(() => _savingGroup = true);
     try {
-      // Разрешение на уведомления спросим отдельным шагом, не здесь.
+      // Разрешение на уведомления спросим отдельным шагом.
       await state.selectGroup(group, requestNotifications: false);
     } catch (error) {
       debugPrint('Не удалось сохранить группу: $error');
     }
     if (!mounted) return;
-    _goTo(2);
+    setState(() => _savingGroup = false);
+    _goTo(4);
+  }
+
+  /// Пропуск выбора группы: идём дальше, группу можно выбрать позже
+  /// в настройках.
+  void _skipGroup() {
+    if (_savingGroup) return;
+    _goTo(4);
   }
 
   Future<void> _allowNotifications() async {
-    if (_notifying) return;
-    setState(() => _notifying = true);
-    await NotificationService.requestPermission();
+    if (_askingNotifications) return;
+    setState(() => _askingNotifications = true);
+    if (_notifications) {
+      await NotificationService.requestPermission();
+    }
     if (!mounted) return;
-    setState(() => _notifying = false);
-    _goTo(3);
+    setState(() => _askingNotifications = false);
+    _goTo(5);
   }
 
   Future<void> _finish() async {
     if (_finishing) return;
-    setState(() => _finishing = true);
     final state = AppScope.of(context);
+    setState(() => _finishing = true);
     await state.completeOnboarding();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final palette = AppTheme.paletteFor(state.appearance);
-    final accent = Theme.of(context).colorScheme.primary;
 
-    return AuroraBackground(
-      palette: palette,
-      animate: state.appearance.animations,
-      snow: state.appearance.snow,
+    return OnboardingBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Column(
             children: [
-              const _BrandBar(),
               Expanded(
                 child: PageView(
                   controller: _pages,
                   physics: const BouncingScrollPhysics(),
                   children: [
-                    _VpnSlide(onDone: () => _goTo(1)),
+                    _WelcomeSlide(onStart: () => _goTo(1)),
+                    _VpnSlide(onNext: () => _goTo(2)),
+                    _ThemeSlide(
+                      selected: state.appearance.palette,
+                      onSelect: _selectTheme,
+                      onDone: () => _goTo(3),
+                    ),
                     _GroupSlide(
                       future: _groups,
+                      selected: _group,
+                      query: _query,
+                      course: _course,
+                      saving: _savingGroup,
                       onRetry: _reloadGroups,
+                      onQuery: (value) => setState(() => _query = value),
+                      onCourse: (value) => setState(() => _course = value),
+                      onSelect: (group) => setState(() => _group = group),
                       onConfirm: _confirmGroup,
+                      onSkip: _skipGroup,
                     ),
                     _NotifySlide(
-                      busy: _notifying,
-                      onAllow: _allowNotifications,
-                      onSkip: () => _goTo(3),
+                      enabled: _notifications,
+                      busy: _askingNotifications,
+                      onToggle: (value) =>
+                          setState(() => _notifications = value),
+                      onNext: _allowNotifications,
                     ),
-                    _FinishSlide(
-                      groupName: _group?.displayName,
-                      finishing: _finishing,
-                      onFinish: _finish,
-                    ),
+                    _FinishSlide(finishing: _finishing, onFinish: _finish),
                   ],
                 ),
               ),
-              _PageDots(controller: _pages, count: _pagesCount, accent: accent),
-              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: PageDots(controller: _pages, count: _pagesCount),
+              ),
             ],
           ),
         ),
@@ -135,604 +187,789 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _BrandBar extends StatelessWidget {
-  const _BrandBar();
+/// Общий каркас слайда: контент и кнопка, прижатая к низу.
+class _SlideLayout extends StatelessWidget {
+  const _SlideLayout({
+    required this.child,
+    required this.action,
+    this.scroll = true,
+  });
+
+  final Widget child;
+  final Widget action;
+  final bool scroll;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+      child: Column(
         children: [
-          const ZvonokLogo(size: 34, showClock: false),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Звонок',
-                style: inter(
-                  size: 15,
-                  weight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              Text(
-                'расписание колледжа',
-                style: inter(size: 10, color: kTextMuted),
-              ),
-            ],
+          Expanded(
+            child: scroll
+                ? LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: child,
+                        ),
+                      );
+                    },
+                  )
+                : child,
           ),
+          const SizedBox(height: 12),
+          action,
         ],
       ),
     );
   }
 }
 
-class _SlideHeading extends StatelessWidget {
-  const _SlideHeading({
-    required this.step,
+TextStyle _titleStyle(double size) {
+  return inter(
+    size: size,
+    weight: FontWeight.w700,
+    height: 1.12,
+    letterSpacing: -0.7,
+  ).copyWith(
+    shadows: [
+      Shadow(
+        color: const Color(0xFF2E7BFF).withValues(alpha: 0.55),
+        blurRadius: 24,
+      ),
+    ],
+  );
+}
+
+/// Строка списка возможностей на первом экране.
+class _FeatureRow extends StatelessWidget {
+  const _FeatureRow({
+    required this.asset,
     required this.title,
     required this.subtitle,
   });
 
-  final int step;
+  final String asset;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          children: [
-            Container(
-              width: 16,
-              height: 1.4,
-              color: accent.withValues(alpha: 0.5),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              'ШАГ $step ИЗ 4',
-              style: inter(
-                size: 9.5,
-                weight: FontWeight.w600,
-                letterSpacing: 1.8,
-                color: accent.withValues(alpha: 0.85),
+        Image.asset(
+          asset,
+          width: 42,
+          height: 42,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: inter(size: 14.5, weight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: inter(size: 11.5, color: const Color(0xFF8FA9D8)),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          title,
-          style: inter(
-            size: 30,
-            weight: FontWeight.w600,
-            height: 1.06,
-            letterSpacing: -0.7,
+            ],
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          subtitle,
-          style: inter(size: 12.5, height: 1.5, color: kTextMuted),
         ),
       ],
     );
   }
 }
 
-/// Шаг 1. Ползунок вместо кнопки: экран меняется, когда его дотянули.
-class _VpnSlide extends StatefulWidget {
-  const _VpnSlide({required this.onDone});
-
-  final VoidCallback onDone;
-
-  @override
-  State<_VpnSlide> createState() => _VpnSlideState();
-}
-
-class _VpnSlideState extends State<_VpnSlide> {
-  double _progress = 0;
-
-  bool get _dragging => _progress > 0.02;
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SlideHeading(
-            step: 1,
-            title: 'Включите VPN',
-            subtitle: 'Сайт колледжа открывается не у всех провайдеров. '
-                'Включите VPN — и приложение загрузит расписание.',
-          ),
-          Expanded(
-            child: Center(
-              child: _VpnCard(progress: _progress, accent: accent),
-            ),
-          ),
-          SizedBox(
-            height: 42,
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: Text(
-                  _dragging
-                      ? 'Включите VPN для загрузки расписания'
-                      : 'Потяните ползунок вправо, когда VPN включён',
-                  key: ValueKey<bool>(_dragging),
-                  textAlign: TextAlign.center,
-                  style: inter(
-                    size: 12,
-                    height: 1.35,
-                    weight: _dragging ? FontWeight.w600 : FontWeight.w400,
-                    color: _dragging ? accent : kTextMuted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _SlideToUnlock(
-            accent: accent,
-            label: 'Потяните вправо',
-            onProgress: (value) {
-              if ((value - _progress).abs() < 0.001) return;
-              setState(() => _progress = value);
-            },
-            onCompleted: widget.onDone,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VpnCard extends StatelessWidget {
-  const _VpnCard({required this.progress, required this.accent});
-
-  final double progress;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final connected = progress > 0.55;
-    final status = connected
-        ? 'Подключено'
-        : progress > 0.02
-        ? 'Подключение…'
-        : 'Не подключено';
-
-    return GlassCard(
-      radius: 26,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      glow: progress > 0.05 ? accent : null,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
-                  color: accent.withValues(alpha: 0.14),
-                  border: Border.all(color: accent.withValues(alpha: 0.24)),
-                ),
-                child: Icon(Icons.shield_rounded, size: 23, color: accent),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'VPN',
-                      style: inter(size: 15, weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      status,
-                      style: inter(
-                        size: 11,
-                        color: connected ? accent : kTextMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _MiniSwitch(value: progress, accent: accent),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.07)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.public_rounded, size: 15, color: kTextMuted),
-              const SizedBox(width: 8),
-              Text(
-                'Сайт колледжа',
-                style: inter(size: 12, color: kTextSecondary),
-              ),
-              const Spacer(),
-              Text(
-                'ishnk.ru',
-                style: inter(
-                  size: 11.5,
-                  weight: FontWeight.w500,
-                  color: kTextMuted,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniSwitch extends StatelessWidget {
-  const _MiniSwitch({required this.value, required this.accent});
-
-  final double value;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = value.clamp(0.0, 1.0).toDouble();
     return Container(
-      width: 52,
-      height: 32,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: Color.lerp(
-          Colors.white.withValues(alpha: 0.10),
-          accent.withValues(alpha: 0.90),
-          t,
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-      ),
-      child: Align(
-        alignment: Alignment(-1 + 2 * t, 0),
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: Container(
-            width: 26,
-            height: 26,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 5,
-                  offset: Offset(0, 2),
+      height: 1,
+      margin: const EdgeInsets.symmetric(vertical: 11),
+      color: Colors.white.withValues(alpha: 0.08),
+    );
+  }
+}
+
+/// Шаг 1. Знакомство.
+class _WelcomeSlide extends StatelessWidget {
+  const _WelcomeSlide({required this.onStart});
+
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SlideLayout(
+      action: NeonButton(label: 'Начать', onPressed: onStart),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 8),
+          const HeroIcon(asset: 'assets/icons/logo_flutter.png', size: 132),
+          const SizedBox(height: 18),
+          Text('Звонок', style: _titleStyle(38)),
+          const SizedBox(height: 8),
+          Text(
+            'Твоё расписание\nвсегда под рукой',
+            textAlign: TextAlign.center,
+            style: inter(
+              size: 15.5,
+              height: 1.38,
+              color: const Color(0xFFB7CCEE),
+            ),
+          ),
+          const SizedBox(height: 24),
+          GlassPanel(
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Column(
+              children: const [
+                _FeatureRow(
+                  asset: 'assets/icons/calendar.png',
+                  title: 'Удобное расписание',
+                  subtitle: 'Все пары в одном месте',
+                ),
+                _RowDivider(),
+                _FeatureRow(
+                  asset: 'assets/icons/clock.png',
+                  title: 'Полезные функции',
+                  subtitle: 'Время, дорога и статистика',
+                ),
+                _RowDivider(),
+                _FeatureRow(
+                  asset: 'assets/icons/palette.png',
+                  title: 'Множество тем оформления',
+                  subtitle: 'Выбирай стиль под себя',
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// Шаг 2. VPN.
+class _VpnSlide extends StatelessWidget {
+  const _VpnSlide({required this.onNext});
+
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SlideLayout(
+      action: NeonButton(label: 'Далее', onPressed: onNext),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 4),
+          const HeroIcon(asset: 'assets/icons/shield_lock.png', size: 128),
+          const SizedBox(height: 14),
+          Text('Включите VPN', style: _titleStyle(34)),
+          const SizedBox(height: 8),
+          Text(
+            'Для стабильной работы\nприложения необходим VPN',
+            textAlign: TextAlign.center,
+            style: inter(
+              size: 14.5,
+              height: 1.38,
+              color: const Color(0xFFB7CCEE),
+            ),
+          ),
+          const SizedBox(height: 22),
+          GlassPanel(
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Row(
+              children: [
+                const CloudflareMark(width: 92, height: 62),
+                Container(
+                  width: 1,
+                  height: 74,
+                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                  color: Colors.white.withValues(alpha: 0.18),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Где размещён сервис?',
+                        style: inter(size: 15.5, weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Сейчас наш сервис работает на Cloudflare, '
+                        'а в ближайшее время будет перенесён '
+                        'на российский хостинг.',
+                        style: inter(
+                          size: 11.5,
+                          height: 1.45,
+                          color: const Color(0xFF8FA9D8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          GlassPanel(
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              children: const [
+                _StepRow(
+                  number: '1',
+                  icon: _StepIconView('assets/icons/gear.png'),
+                  label: 'Откройте Настройки',
+                ),
+                SizedBox(height: 12),
+                _StepRow(
+                  number: '2',
+                  icon: _StepIconView('', custom: _StepIcon.globe),
+                  label: 'Перейдите в раздел VPN',
+                ),
+                SizedBox(height: 12),
+                _StepRow(
+                  number: '3',
+                  icon: _StepIconView('', custom: _StepIcon.toggle),
+                  label: 'Включите VPN',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+}
+
+enum _StepIcon { asset, globe, toggle }
+
+/// Иконка шага: либо картинка из набора, либо нарисованный глобус/тумблер.
+class _StepIconView extends StatelessWidget {
+  const _StepIconView(this.asset, {this.custom = _StepIcon.asset});
+
+  final String asset;
+  final _StepIcon custom;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (custom) {
+      case _StepIcon.globe:
+        return const GlobeGlassIcon(size: 30);
+      case _StepIcon.toggle:
+        return const _MiniToggle();
+      case _StepIcon.asset:
+        return Image.asset(
+          asset,
+          width: 30,
+          height: 30,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        );
+    }
+  }
+}
+
+class _MiniToggle extends StatelessWidget {
+  const _MiniToggle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 26,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5AA0FF), Color(0xFF1350E0)],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2E7BFF).withValues(alpha: 0.55),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Ползунок «потяни вправо» в стиле iOS.
-class _SlideToUnlock extends StatefulWidget {
-  const _SlideToUnlock({
-    required this.accent,
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.number,
+    required this.icon,
     required this.label,
-    required this.onCompleted,
-    this.onProgress,
   });
 
-  final Color accent;
+  final String number;
+  final Widget icon;
   final String label;
-  final VoidCallback onCompleted;
-  final ValueChanged<double>? onProgress;
-
-  @override
-  State<_SlideToUnlock> createState() => _SlideToUnlockState();
-}
-
-class _SlideToUnlockState extends State<_SlideToUnlock>
-    with SingleTickerProviderStateMixin {
-  static const double _height = 62;
-  static const double _padding = 4;
-  static const double _knob = _height - _padding * 2;
-
-  late final AnimationController _settle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-  );
-
-  double _progress = 0;
-  double _dragStartX = 0;
-  double _dragStartProgress = 0;
-  double _from = 0;
-  double _to = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _settle.addListener(_onSettleTick);
-  }
-
-  void _onSettleTick() {
-    final value = Curves.easeOutCubic.transform(_settle.value);
-    _apply(_from + (_to - _from) * value);
-  }
-
-  @override
-  void dispose() {
-    _settle.dispose();
-    super.dispose();
-  }
-
-  void _apply(double value) {
-    final next = value.clamp(0.0, 1.0).toDouble();
-    if ((next - _progress).abs() < 0.0005) return;
-    setState(() => _progress = next);
-    widget.onProgress?.call(next);
-  }
-
-  Future<void> _animateTo(double target) async {
-    _from = _progress;
-    _to = target;
-    try {
-      await _settle.forward(from: 0).orCancel;
-    } catch (_) {
-      // Ползунок перехватили или экран закрыли — просто оставляем значение.
-    }
-  }
-
-  Future<void> _release() async {
-    if (_progress >= 0.9) {
-      HapticFeedback.mediumImpact();
-      await _animateTo(1);
-      if (!mounted) return;
-      widget.onCompleted();
-    } else {
-      await _animateTo(0);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final rawTravel = constraints.maxWidth - _knob - _padding * 2;
-        final travel = rawTravel > 1 ? rawTravel.toDouble() : 1.0;
-        final offset = travel * _progress;
-        final hintOpacity = (1 - _progress * 2.2).clamp(0.0, 1.0).toDouble();
-
-        return Semantics(
-          slider: true,
-          label: 'Потяните вправо, чтобы продолжить',
-          value: '${(_progress * 100).round()}%',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (details) {
-              _settle.stop();
-              _dragStartX = details.localPosition.dx;
-              _dragStartProgress = _progress;
-            },
-            onHorizontalDragUpdate: (details) {
-              final delta = details.localPosition.dx - _dragStartX;
-              _apply(_dragStartProgress + delta / travel);
-            },
-            onHorizontalDragEnd: (_) => unawaited(_release()),
-            onHorizontalDragCancel: () => unawaited(_animateTo(0)),
-            child: Container(
-              height: _height,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(_height / 2),
-                color: Colors.white.withValues(alpha: 0.055),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.09),
-                ),
-              ),
-              child: Stack(
-                children: [
-                  if (_progress > 0)
-                    Positioned(
-                      left: _padding,
-                      top: _padding,
-                      bottom: _padding,
-                      width: _knob + offset,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(_knob / 2),
-                          gradient: LinearGradient(
-                            colors: [
-                              widget.accent.withValues(alpha: 0.10),
-                              widget.accent.withValues(alpha: 0.32),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  Center(
-                    child: Opacity(
-                      opacity: hintOpacity,
-                      child: Text(
-                        widget.label,
-                        style: inter(
-                          size: 13,
-                          weight: FontWeight.w500,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: _padding + offset,
-                    top: _padding,
-                    width: _knob,
-                    height: _knob,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color.lerp(
-                              widget.accent,
-                              Colors.white,
-                              0.22,
-                            )!,
-                            widget.accent,
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: widget.accent.withValues(alpha: 0.35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        _progress > 0.85
-                            ? Icons.check_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 24,
-                        color: kOnAccent,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF4E93FF), Color(0xFF0E42C8)],
             ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
           ),
-        );
-      },
+          child: Text(
+            number,
+            style: inter(size: 13.5, weight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(width: 30, height: 30, child: Center(child: icon)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(label, style: inter(size: 14, weight: FontWeight.w500)),
+        ),
+      ],
     );
   }
 }
 
-/// Шаг 2. Выбор группы колледжа.
-class _GroupSlide extends StatefulWidget {
-  const _GroupSlide({
-    required this.future,
-    required this.onRetry,
-    required this.onConfirm,
+/// Шаг 3. Выбор темы.
+class _ThemeSlide extends StatelessWidget {
+  const _ThemeSlide({
+    required this.selected,
+    required this.onSelect,
+    required this.onDone,
   });
 
-  final Future<List<CollegeGroup>>? future;
-  final VoidCallback onRetry;
-  final ValueChanged<CollegeGroup> onConfirm;
-
-  @override
-  State<_GroupSlide> createState() => _GroupSlideState();
-}
-
-class _GroupSlideState extends State<_GroupSlide> {
-  String _query = '';
-  CollegeGroup? _selected;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+    return _SlideLayout(
+      scroll: false,
+      action: NeonButton(label: 'Готово', onPressed: onDone),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SlideHeading(
-            step: 2,
-            title: 'Выберите вашу группу',
-            subtitle: 'Расписание подтянем с сайта колледжа. '
-                'Группу можно поменять в настройках.',
+          const SizedBox(height: 4),
+          const HeroIcon(asset: 'assets/icons/palette.png', size: 112),
+          const SizedBox(height: 14),
+          Text('Выберите тему', style: _titleStyle(34)),
+          const SizedBox(height: 8),
+          Text(
+            'Настройте приложение\nпод себя',
+            textAlign: TextAlign.center,
+            style: inter(
+              size: 14.5,
+              height: 1.38,
+              color: const Color(0xFFB7CCEE),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.only(bottom: 4),
+              itemCount: _themeOrder.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 9),
+              itemBuilder: (context, index) {
+                final paletteIndex = _themeOrder[index];
+                final palette = kPalettes[paletteIndex];
+                return _ThemeTile(
+                  title: palette.name,
+                  subtitle: _themeHints[paletteIndex] ?? '',
+                  selected: selected == paletteIndex,
+                  accent: palette.accent ?? const Color(0xFF3E86FF),
+                  onTap: () => onSelect(paletteIndex),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+      tint: selected ? accent : null,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: inter(size: 15, weight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: inter(size: 11.5, color: const Color(0xFF8FA9D8)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          _RadioDot(selected: selected, accent: accent),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadioDot extends StatelessWidget {
+  const _RadioDot({required this.selected, required this.accent});
+
+  final bool selected;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.45),
+          width: 1.6,
+        ),
+        color: selected
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.transparent,
+        boxShadow: [
+          if (selected)
+            BoxShadow(
+              color: accent.withValues(alpha: 0.75),
+              blurRadius: 14,
+              spreadRadius: 1,
+            ),
+        ],
+      ),
+      child: Center(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: selected ? 12 : 0,
+          height: selected ? 12 : 0,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Шаг 4. Выбор группы.
+class _GroupSlide extends StatelessWidget {
+  const _GroupSlide({
+    required this.future,
+    required this.selected,
+    required this.query,
+    required this.course,
+    required this.saving,
+    required this.onRetry,
+    required this.onQuery,
+    required this.onCourse,
+    required this.onSelect,
+    required this.onConfirm,
+    required this.onSkip,
+  });
+
+  final Future<List<CollegeGroup>>? future;
+  final CollegeGroup? selected;
+  final String query;
+  final int? course;
+  final bool saving;
+  final VoidCallback onRetry;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<int?> onCourse;
+  final ValueChanged<CollegeGroup> onSelect;
+  final VoidCallback onConfirm;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SlideLayout(
+      scroll: false,
+      action: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          NeonButton(
+            label: saving ? 'Сохраняем…' : 'Продолжить',
+            onPressed: selected == null || saving ? null : onConfirm,
+          ),
+          const SizedBox(height: 2),
+          TextButton(
+            onPressed: saving ? null : onSkip,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFB7CCEE),
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            child: Text(
+              'Пропустить',
+              style: inter(
+                size: 14.5,
+                weight: FontWeight.w600,
+                color: const Color(0xFFB7CCEE),
+              ),
+            ),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 2),
+          const GroupsGlassIcon(size: 104),
+          const SizedBox(height: 10),
+          Text('Выберите вашу группу', style: _titleStyle(28)),
+          const SizedBox(height: 7),
+          Text(
+            'Найдите группу, например ОМ-26',
+            textAlign: TextAlign.center,
+            style: inter(size: 13.5, color: const Color(0xFFB7CCEE)),
           ),
           const SizedBox(height: 16),
-          TextField(
-            textCapitalization: TextCapitalization.characters,
-            style: inter(size: 13.5),
-            onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
-            decoration: const InputDecoration(
-              hintText: 'Поиск: ОМ-26',
-              prefixIcon: Icon(Icons.search_rounded, size: 19),
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 15,
+          GlassPanel(
+            radius: 24,
+            padding: EdgeInsets.zero,
+            child: TextField(
+              onChanged: onQuery,
+              textCapitalization: TextCapitalization.characters,
+              style: inter(size: 14.5),
+              cursorColor: const Color(0xFF6FD6FF),
+              decoration: InputDecoration(
+                hintText: 'Найти группу, например ОМ-26',
+                hintStyle: inter(size: 13.5, color: const Color(0xFF7F98C6)),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: 22,
+                  color: Color(0xFFB7CCEE),
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 17,
+                ),
               ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _CourseChip(
+                  label: 'Все',
+                  selected: course == null,
+                  onTap: () => onCourse(null),
+                ),
+                for (var value = 1; value <= 4; value++)
+                  _CourseChip(
+                    label: '$value курс',
+                    selected: course == value,
+                    onTap: () => onCourse(value),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
           Expanded(
             child: FutureBuilder<List<CollegeGroup>>(
-              future: widget.future,
+              future: future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const _Loader(message: 'Получаю список групп…');
+                  return const _GroupsLoading();
                 }
                 if (snapshot.hasError) {
-                  return _LoadError(
+                  return _GroupsError(
                     message: snapshot.error.toString(),
-                    onRetry: widget.onRetry,
+                    onRetry: onRetry,
                   );
                 }
-                final groups = snapshot.data ?? const <CollegeGroup>[];
-                final filtered = _query.isEmpty
-                    ? groups
-                    : groups
-                          .where(
-                            (group) =>
-                                group.name.toLowerCase().contains(_query),
-                          )
-                          .toList();
+
+                final all = snapshot.data ?? const <CollegeGroup>[];
+                final search = query.trim().toLowerCase();
+                final filtered = all.where((group) {
+                  if (course != null && group.course != course) return false;
+                  if (search.isEmpty) return true;
+                  return group.name.toLowerCase().contains(search);
+                }).toList();
 
                 if (filtered.isEmpty) {
                   return Center(
                     child: Text(
                       'Ничего не нашли.\nПопробуйте, например, «ОМ».',
                       textAlign: TextAlign.center,
-                      style: inter(size: 12, height: 1.5, color: kTextMuted),
+                      style: inter(
+                        size: 12.5,
+                        height: 1.5,
+                        color: const Color(0xFF8FA9D8),
+                      ),
                     ),
                   );
                 }
 
-                return ListView.separated(
+                return ListView.builder(
                   padding: const EdgeInsets.only(bottom: 4),
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 7),
                   itemBuilder: (context, index) {
                     final group = filtered[index];
-                    return _GroupTile(
-                      group: group,
-                      accent: accent,
-                      selected: group.id == _selected?.id,
-                      onTap: () => setState(() => _selected = group),
+                    final showHeader =
+                        index == 0 ||
+                        filtered[index - 1].course != group.course;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showHeader)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: 4,
+                              top: index == 0 ? 0 : 12,
+                              bottom: 8,
+                            ),
+                            child: Text(
+                              '${group.course} КУРС',
+                              style: inter(
+                                size: 10.5,
+                                weight: FontWeight.w700,
+                                letterSpacing: 1.4,
+                                color: const Color(0xFF8FA9D8),
+                              ),
+                            ),
+                          ),
+                        _GroupTile(
+                          group: group,
+                          selected: selected?.id == group.id,
+                          onTap: () => onSelect(group),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     );
                   },
                 );
               },
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _selected == null
-                  ? null
-                  : () => widget.onConfirm(_selected!),
-              child: const Text('Подтвердить'),
+        ],
+      ),
+    );
+  }
+}
+
+class _CourseChip extends StatelessWidget {
+  const _CourseChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 17),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF56A0FF), Color(0xFF0F46D4)],
+                  )
+                : null,
+            color: selected ? null : Colors.white.withValues(alpha: 0.07),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: selected ? 0.55 : 0.20),
+            ),
+            boxShadow: [
+              if (selected)
+                BoxShadow(
+                  color: const Color(0xFF2E7BFF).withValues(alpha: 0.5),
+                  blurRadius: 16,
+                  spreadRadius: -2,
+                ),
+            ],
+          ),
+          child: Text(
+            label,
+            style: inter(
+              size: 13,
+              weight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? Colors.white : const Color(0xFFB7CCEE),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -741,13 +978,11 @@ class _GroupSlideState extends State<_GroupSlide> {
 class _GroupTile extends StatelessWidget {
   const _GroupTile({
     required this.group,
-    required this.accent,
     required this.selected,
     required this.onTap,
   });
 
   final CollegeGroup group;
-  final Color accent;
   final bool selected;
   final VoidCallback onTap;
 
@@ -756,53 +991,37 @@ class _GroupTile extends StatelessWidget {
     final details = [
       '${group.course} курс',
       if (group.study.isNotEmpty) group.study.toLowerCase(),
+      if (!group.hasSchedule) 'нет расписания',
     ].join(' · ');
 
-    return GlassCard(
+    return GlassPanel(
       radius: 18,
-      padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-      tint: selected ? accent : null,
+      padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
+      tint: selected ? const Color(0xFF3E86FF) : null,
       onTap: onTap,
       child: Row(
         children: [
-          SoftIcon(
-            Icons.groups_2_rounded,
-            color: selected ? accent : kTextSecondary,
-            size: 36,
-            iconSize: 18,
-          ),
-          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   group.displayName,
-                  style: inter(size: 14, weight: FontWeight.w600),
+                  style: inter(size: 15.5, weight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
-                Text(details, style: inter(size: 10.5, color: kTextMuted)),
+                Text(
+                  details,
+                  style: inter(size: 11, color: const Color(0xFF8FA9D8)),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected ? accent : Colors.transparent,
-              border: Border.all(
-                color: selected
-                    ? accent
-                    : Colors.white.withValues(alpha: 0.22),
-                width: 1.4,
-              ),
-            ),
-            child: selected
-                ? const Icon(Icons.check_rounded, size: 14, color: kOnAccent)
-                : null,
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 24,
+            color: Colors.white.withValues(alpha: selected ? 0.95 : 0.6),
           ),
         ],
       ),
@@ -810,217 +1029,8 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-/// Шаг 3. Системное разрешение на уведомления.
-class _NotifySlide extends StatelessWidget {
-  const _NotifySlide({
-    required this.busy,
-    required this.onAllow,
-    required this.onSkip,
-  });
-
-  final bool busy;
-  final VoidCallback onAllow;
-  final VoidCallback onSkip;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SlideHeading(
-            step: 3,
-            title: 'Разрешите уведомления',
-            subtitle: 'Чтобы не пропускать изменения в расписании, '
-                'разрешите отправку уведомлений.',
-          ),
-          Expanded(
-            child: Center(
-              child: _PulseIcon(
-                icon: Icons.notifications_active_rounded,
-                accent: accent,
-              ),
-            ),
-          ),
-          Text(
-            'Android покажет системное окно — это нормально. '
-            'Отказаться можно в любой момент в настройках.',
-            style: inter(size: 11, height: 1.5, color: kTextMuted),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: busy ? null : onAllow,
-              child: busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: kOnAccent,
-                      ),
-                    )
-                  : const Text('Разрешить'),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Center(
-            child: TextButton(
-              onPressed: busy ? null : onSkip,
-              child: const Text('Не сейчас'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Шаг 4. Финал.
-class _FinishSlide extends StatelessWidget {
-  const _FinishSlide({
-    required this.groupName,
-    required this.finishing,
-    required this.onFinish,
-  });
-
-  final String? groupName;
-  final bool finishing;
-  final VoidCallback onFinish;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SlideHeading(
-            step: 4,
-            title: 'Всё готово!',
-            subtitle: 'Настройка завершена. Пары, звонки и виджет уже ждут.',
-          ),
-          Expanded(
-            child: Center(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOutBack,
-                builder: (context, value, child) => Opacity(
-                  opacity: value.clamp(0.0, 1.0).toDouble(),
-                  child: Transform.scale(
-                    scale: 0.86 + 0.14 * value,
-                    child: child,
-                  ),
-                ),
-                child: _PulseIcon(
-                  icon: Icons.check_rounded,
-                  accent: accent,
-                  size: 148,
-                ),
-              ),
-            ),
-          ),
-          if (groupName != null) ...[
-            GlassCard(
-              radius: 20,
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-              child: Row(
-                children: [
-                  SoftIcon(Icons.school_rounded, color: accent, size: 38),
-                  const SizedBox(width: 12),
-                  Text(
-                    'Ваша группа',
-                    style: inter(size: 12.5, color: kTextSecondary),
-                  ),
-                  const Spacer(),
-                  Text(
-                    groupName!,
-                    style: inter(size: 14, weight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: finishing ? null : onFinish,
-              child: finishing
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: kOnAccent,
-                      ),
-                    )
-                  : const Text('Завершить настройку'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Круглая иконка с мягким свечением — общий элемент шагов 3 и 4.
-class _PulseIcon extends StatelessWidget {
-  const _PulseIcon({
-    required this.icon,
-    required this.accent,
-    this.size = 132,
-  });
-
-  final IconData icon;
-  final Color accent;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            accent.withValues(alpha: 0.28),
-            accent.withValues(alpha: 0.04),
-          ],
-        ),
-        border: Border.all(color: accent.withValues(alpha: 0.30)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.20),
-            blurRadius: 40,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Container(
-          width: size * 0.58,
-          height: size * 0.58,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: accent.withValues(alpha: 0.16),
-            border: Border.all(color: accent.withValues(alpha: 0.40)),
-          ),
-          child: Icon(icon, size: size * 0.28, color: accent),
-        ),
-      ),
-    );
-  }
-}
-
-class _Loader extends StatelessWidget {
-  const _Loader({required this.message});
-
-  final String message;
+class _GroupsLoading extends StatelessWidget {
+  const _GroupsLoading();
 
   @override
   Widget build(BuildContext context) {
@@ -1028,24 +1038,27 @@ class _Loader extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
+          const SizedBox(
             width: 28,
             height: 28,
             child: CircularProgressIndicator(
               strokeWidth: 2.4,
-              color: Theme.of(context).colorScheme.primary,
+              color: Color(0xFF6FD6FF),
             ),
           ),
           const SizedBox(height: 14),
-          Text(message, style: inter(size: 12, color: kTextMuted)),
+          Text(
+            'Получаю список групп…',
+            style: inter(size: 12, color: const Color(0xFF8FA9D8)),
+          ),
         ],
       ),
     );
   }
 }
 
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
+class _GroupsError extends StatelessWidget {
+  const _GroupsError({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -1056,13 +1069,12 @@ class _LoadError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SoftIcon(
+          const Icon(
             Icons.cloud_off_rounded,
+            size: 34,
             color: Color(0xFFF0A36B),
-            size: 54,
-            iconSize: 24,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             'Не удалось получить группы',
             textAlign: TextAlign.center,
@@ -1074,13 +1086,17 @@ class _LoadError extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: inter(size: 11, height: 1.4, color: kTextMuted),
+            style: inter(size: 11, height: 1.4, color: const Color(0xFF8FA9D8)),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded, size: 17),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
             label: const Text('Повторить'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFB7CCEE),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+            ),
           ),
         ],
       ),
@@ -1088,69 +1104,126 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// Пагинация точками: активная растягивается и подсвечивается акцентом.
-class _PageDots extends StatelessWidget {
-  const _PageDots({
-    required this.controller,
-    required this.count,
-    required this.accent,
+/// Шаг 5. Уведомления.
+class _NotifySlide extends StatelessWidget {
+  const _NotifySlide({
+    required this.enabled,
+    required this.busy,
+    required this.onToggle,
+    required this.onNext,
   });
 
-  final PageController controller;
-  final int count;
-  final Color accent;
+  final bool enabled;
+  final bool busy;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final page = controller.hasClients &&
-                controller.position.hasContentDimensions
-            ? controller.page ?? 0
-            : 0.0;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var index = 0; index < count; index++)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3.5),
-                child: _Dot(
-                  active: (1 - (page - index).abs()).clamp(0.0, 1.0).toDouble(),
-                  accent: accent,
+    return _SlideLayout(
+      action: NeonButton(
+        label: busy ? 'Запрашиваем…' : 'Продолжить',
+        onPressed: busy ? null : onNext,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 4),
+          const HeroIcon(asset: 'assets/icons/bell.png', size: 142),
+          const SizedBox(height: 16),
+          Text(
+            'Разрешить\nуведомления',
+            textAlign: TextAlign.center,
+            style: _titleStyle(33),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Получайте важные уведомления\nот приложения',
+            textAlign: TextAlign.center,
+            style: inter(
+              size: 14.5,
+              height: 1.38,
+              color: const Color(0xFFB7CCEE),
+            ),
+          ),
+          const SizedBox(height: 26),
+          GlassPanel(
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Row(
+              children: [
+                Image.asset(
+                  'assets/icons/bell.png',
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
                 ),
-              ),
-          ],
-        );
-      },
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Уведомления',
+                        style: inter(size: 15, weight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Оповещения о событиях, новостях и обновлениях',
+                        style: inter(
+                          size: 11,
+                          height: 1.35,
+                          color: const Color(0xFF8FA9D8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PillSwitch(value: enabled, onChanged: onToggle),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.active, required this.accent});
+/// Шаг 6. Финал.
+class _FinishSlide extends StatelessWidget {
+  const _FinishSlide({required this.finishing, required this.onFinish});
 
-  final double active;
-  final Color accent;
+  final bool finishing;
+  final VoidCallback onFinish;
 
   @override
   Widget build(BuildContext context) {
-    final t = Curves.easeOutCubic.transform(
-      active.clamp(0.0, 1.0).toDouble(),
-    );
-    return Container(
-      width: 7 + 19 * t,
-      height: 7,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        color: Color.lerp(Colors.white.withValues(alpha: 0.22), accent, t),
-        boxShadow: [
-          if (t > 0.05)
-            BoxShadow(
-              color: accent.withValues(alpha: 0.45 * t),
-              blurRadius: 10,
-              spreadRadius: 1,
+    return _SlideLayout(
+      action: NeonButton(
+        label: finishing ? 'Сохраняем…' : 'Завершить настройку',
+        onPressed: finishing ? null : onFinish,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 4),
+          const HeroIcon(asset: 'assets/icons/check.png', size: 156),
+          const SizedBox(height: 20),
+          Text('Все готово!', style: _titleStyle(35)),
+          const SizedBox(height: 10),
+          Text(
+            'Настройки успешно\nсохранены',
+            textAlign: TextAlign.center,
+            style: inter(
+              size: 14.5,
+              height: 1.38,
+              color: const Color(0xFFB7CCEE),
             ),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
     );

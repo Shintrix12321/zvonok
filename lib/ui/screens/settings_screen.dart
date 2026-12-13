@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -90,7 +90,8 @@ class SettingsScreen extends StatelessWidget {
             index: 3,
             child: LinkTile(
               title: 'Уведомления о расписании',
-              subtitle: 'Напомним, когда появятся пары или изменится '
+              subtitle:
+                  'Напомним, когда появятся пары или изменится '
                   'время',
               leading: const SoftIcon(
                 Icons.notifications_active_outlined,
@@ -138,15 +139,9 @@ class SettingsScreen extends StatelessWidget {
           child: LinkTile(
             title: 'Оформление приложения',
             subtitle: 'Цвета, прозрачность, фон и анимации',
-            leading: SoftIcon(
-              Icons.palette_outlined,
-              color: accent,
-              size: 38,
-            ),
+            leading: SoftIcon(Icons.palette_outlined, color: accent, size: 38),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AppearanceScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const AppearanceScreen()),
             ),
           ),
         ),
@@ -171,9 +166,8 @@ class SettingsScreen extends StatelessWidget {
             title: 'Снег на фоне',
             subtitle: 'Выключи, если снежинки мешают',
             value: state.appearance.snow,
-            onChanged: (value) => state.setAppearance(
-              state.appearance.copyWith(snow: value),
-            ),
+            onChanged: (value) =>
+                state.setAppearance(state.appearance.copyWith(snow: value)),
             leading: const SoftIcon(
               Icons.ac_unit_rounded,
               color: Color(0xFF6FE3D2),
@@ -222,7 +216,8 @@ class SettingsScreen extends StatelessWidget {
           index: 9,
           child: LinkTile(
             title: 'Пройти знакомство заново',
-            subtitle: 'Четыре шага: VPN, группа и уведомления',
+            subtitle:
+                'Шесть шагов: знакомство, VPN, тема, группа и уведомления',
             leading: const SoftIcon(
               Icons.tips_and_updates_rounded,
               color: Color(0xFF8AD9C0),
@@ -255,7 +250,8 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openGroupPicker(BuildContext context) async {    final picked = await Navigator.of(context).push<CollegeGroup>(
+  Future<void> _openGroupPicker(BuildContext context) async {
+    final picked = await Navigator.of(context).push<CollegeGroup>(
       MaterialPageRoute<CollegeGroup>(
         builder: (_) => const GroupPickerScreen(),
       ),
@@ -300,9 +296,9 @@ class SettingsScreen extends StatelessWidget {
       await state.addLesson(weekday, lesson);
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Добавлено пар: ${lessons.length}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Добавлено пар: ${lessons.length}')));
   }
 
   Future<void> _checkScheduleNow(BuildContext context) async {
@@ -356,6 +352,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
   Future<void> _openTelegram(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     const handle = '@Shintrix1221';
