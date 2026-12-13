@@ -28,6 +28,19 @@ jobs:
       with:
         channel: 'stable'
 
+    - name: Sync app version
+      id: version
+      # Единый источник версии — pubspec.yaml. Тот же номер уходит в тег
+      # релиза, поэтому в приложении и на GitHub версии совпадают.
+      run: |
+        VERSION=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml | head -n1)
+        if [ -z "$VERSION" ]; then
+          echo "Не удалось прочитать version из pubspec.yaml"
+          exit 1
+        fi
+        printf "// Сгенерировано CI из pubspec.yaml.\nconst String kAppVersion = '%s';\n" "$VERSION" > lib/version.g.dart
+        echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
     - name: Get dependencies
       run: flutter pub get
 
@@ -45,8 +58,8 @@ jobs:
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v1.0.${{ github.run_number }}
-        name: Release v1.0.${{ github.run_number }}
+        tag_name: v${{ steps.version.outputs.value }}
+        name: Release v${{ steps.version.outputs.value }}
         files: build/app/outputs/flutter-apk/app-release.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

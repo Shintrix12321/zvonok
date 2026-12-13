@@ -6,7 +6,9 @@ import '../../app.dart';
 import '../../models/schedule.dart';
 import '../../services/college_api.dart';
 import '../../services/notification_service.dart';
+import '../../services/update_service.dart';
 import '../../theme/app_theme.dart';
+import '../../version.g.dart';
 import '../widgets/chrome.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/notion_import.dart';
@@ -36,8 +38,8 @@ class SettingsScreen extends StatelessWidget {
           child: ScreenHeader(
             title: 'Настройки',
             subtitle: 'Всё управление в одном месте',
-            trailing: const AccentPill(
-              text: 'v0.1.0',
+            trailing: AccentPill(
+              text: 'v$kAppVersion',
               icon: Icons.auto_awesome_rounded,
             ),
           ),
@@ -192,25 +194,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         const SectionLabel('Приложение'),
-        Entrance(
-          index: 8,
-          child: LinkTile(
-            title: 'Проверить обновления',
-            subtitle: 'Установлена версия 0.1.0 · прототип',
-            leading: const SoftIcon(
-              Icons.system_update_alt_rounded,
-              color: Color(0xFFB8A4FF),
-              size: 38,
-            ),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('У вас последняя версия прототипа'),
-                ),
-              );
-            },
-          ),
-        ),
+        Entrance(index: 8, child: const _UpdateTile()),
         const SizedBox(height: 8),
         Entrance(
           index: 9,
@@ -695,6 +679,115 @@ class _TimeButton extends StatelessWidget {
           style: inter(size: 13, weight: FontWeight.w600, color: accent),
         ),
       ),
+    );
+  }
+}
+
+/// Пункт «Проверить обновления»: сверяется с последним релизом на GitHub.
+class _UpdateTile extends StatefulWidget {
+  const _UpdateTile();
+
+  @override
+  State<_UpdateTile> createState() => _UpdateTileState();
+}
+
+class _UpdateTileState extends State<_UpdateTile> {
+  bool _checking = false;
+
+  Future<void> _check() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final release = await UpdateService.fetchLatest();
+      if (!mounted) return;
+      if (!UpdateService.isNewer(release.version, kAppVersion)) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('У вас последняя версия $kAppVersion')),
+        );
+        return;
+      }
+      await _showUpdateDialog(release);
+    } catch (error) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось проверить обновления. Проверьте интернет и повторите',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  Future<void> _showUpdateDialog(AppRelease release) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Доступно обновление ${release.tag}'),
+        content: Text(
+          'У вас установлена версия $kAppVersion. '
+          'Скачайте новую версию с GitHub — установка займёт минуту.',
+          style: inter(size: 13, height: 1.5, color: kTextSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Позже'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _open(release.pageUrl);
+            },
+            child: const Text('Открыть на GitHub'),
+          ),
+          if (release.apkUrl != null)
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _open(release.apkUrl!);
+              },
+              child: const Text('Скачать APK'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _open(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть ссылку')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LinkTile(
+      title: 'Проверить обновления',
+      subtitle: _checking
+          ? 'Проверяю GitHub…'
+          : 'Установлена версия $kAppVersion',
+      leading: const SoftIcon(
+        Icons.system_update_alt_rounded,
+        color: Color(0xFFB8A4FF),
+        size: 38,
+      ),
+      onTap: _checking ? null : _check,
     );
   }
 }

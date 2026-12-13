@@ -45,7 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _savingGroup = false;
   bool _askingNotifications = false;
   bool _finishing = false;
-  bool _notifications = true;
+  bool _notifications = false;
 
   String _query = '';
   int? _course;
@@ -167,8 +167,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     _NotifySlide(
                       enabled: _notifications,
                       busy: _askingNotifications,
-                      onToggle: (value) =>
-                          setState(() => _notifications = value),
+                      onToggle: (value) {
+                        setState(() => _notifications = value);
+                        if (value) {
+                          // Разрешение спрашиваем сразу, как включают тумблер.
+                          unawaited(NotificationService.requestPermission());
+                        }
+                      },
                       onNext: _allowNotifications,
                     ),
                     _FinishSlide(finishing: _finishing, onFinish: _finish),

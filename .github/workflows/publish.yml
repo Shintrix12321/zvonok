@@ -23,6 +23,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Sync app version
+        # Версия берётся из pubspec.yaml — та же, что у релиза на GitHub.
+        run: |
+          VERSION=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml | head -n1)
+          if [ -z "$VERSION" ]; then
+            echo "Не удалось прочитать version из pubspec.yaml"
+            exit 1
+          fi
+          printf "// Сгенерировано CI из pubspec.yaml.\nconst String kAppVersion = '%s';\n" "$VERSION" > lib/version.g.dart
       - run: flutter pub get
       - name: Build web
         # Адрес прокси зашит в lib/services/college_api.dart (HTTPS),

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -108,7 +108,6 @@ class AppState extends ChangeNotifier {
     });
     notifyListeners();
     if (_schedule.hasGroup) {
-      unawaited(NotificationService.requestPermission());
       unawaited(refreshSchedule(notifyChange: false));
     } else {
       unawaited(_syncWidget());
@@ -197,7 +196,8 @@ class AppState extends ChangeNotifier {
         source: 'site',
       );
       final nextFingerprint = _fingerprintOf(updated);
-      final changed = notifyChange &&
+      final changed =
+          notifyChange &&
           nextFingerprint != previousFingerprint &&
           _countLessons(updated) > 0;
       if (changed && _canNotify()) {
@@ -457,10 +457,7 @@ class AppState extends ChangeNotifier {
   /// Удобный переход к первому свободному слоту выбранного дня.
   int firstFreeSlot(int weekday) {
     final used = _schedule
-        .lessonsFor(
-          weekday,
-          on: _dateForWeekday(_now, weekday),
-        )
+        .lessonsFor(weekday, on: _dateForWeekday(_now, weekday))
         .map((lesson) => lesson.slot)
         .toSet();
     for (var slot = 1; slot <= _schedule.bells.length; slot++) {

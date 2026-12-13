@@ -11,10 +11,17 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _ready = false;
-  static bool _permissionAsked = false;
+  static bool _requesting = false;
+  static Future<void>? _initializing;
 
-  static Future<void> init() async {
-    if (kIsWeb || _ready) return;
+  /// Инициализация плагина. Повторные вызовы ждут один и тот же запуск,
+  /// поэтому гонка между стартом приложения и онбордингом безопасна.
+  static Future<void> init() {
+    if (kIsWeb || _ready) return Future<void>.value();
+    return _initializing ??= _initialize();
+  }
+
+  static Future<void> _initialize() async {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwin = DarwinInitializationSettings(
       requestAlertPermission: false,
@@ -31,22 +38,31 @@ class NotificationService {
       _ready = true;
     } catch (error) {
       debugPrint('Уведомления не запустились: $error');
+    } finally {
+      _initializing = null;
     }
   }
 
-  /// Спрашивает разрешение один раз. На Android 13+ это системный диалог.
+  /// Спрашивает разрешение. На Android 13+ это системный диалог.
+  ///
+  /// Повторные вызовы безопасны: если разрешение уже выдано, диалог
+  /// не показывается. Раньше здесь стоял флаг «спросили один раз», из-за
+  /// которого запрос мог потеряться (например, если первый вызов пришёлся
+  /// на запуск приложения до появления активности).
   static Future<void> requestPermission() async {
-    if (kIsWeb || _permissionAsked) return;
+    if (kIsWeb || _requesting) return;
     await init();
     if (!_ready) return;
-    _permissionAsked = true;
+    _requesting = true;
     try {
       if (Platform.isAndroid) {
-        await _plugin
+        final android = _plugin
             .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin
-            >()
-            ?.requestNotificationsPermission();
+            >();
+        final enabled = await android?.areNotificationsEnabled();
+        if (enabled == true) return;
+        await android?.requestNotificationsPermission();
       } else if (Platform.isIOS || Platform.isMacOS) {
         await _plugin
             .resolvePlatformSpecificImplementation<
@@ -56,6 +72,8 @@ class NotificationService {
       }
     } catch (error) {
       debugPrint('Не удалось запросить разрешение на уведомления: $error');
+    } finally {
+      _requesting = false;
     }
   }
 
